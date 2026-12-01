@@ -212,17 +212,14 @@ export function LoginForm({ initialMessage }: { initialMessage?: string }) {
       {initialMessage ? <FormMessage message={initialMessage} success={initialIsSuccess} /> : null}
       <FormMessage message={message} />
       <Field
-        label="E-mail ou CNPJ"
-        icon={IdCard}
-        type="text"
+        label="E-mail do administrador"
+        icon={Mail}
+        type="email"
         name="identifier"
         autoComplete="username"
-        placeholder="voce@exemplo.com ou 00.000.000/0000-00"
+        placeholder="administrador@exemplo.com"
         value={identifier}
-        onChange={(event) => {
-          const value = event.target.value;
-          setIdentifier(/^[\d.\/\-\s]*$/.test(value) ? formatCnpj(value) : value);
-        }}
+        onChange={(event) => setIdentifier(event.target.value)}
         error={fieldErrors.identifier?.[0]}
         disabled={pending}
         required

@@ -10,7 +10,7 @@ import { loginSchema } from "@/lib/auth/validation";
 import { AUTH_RATE_LIMITS, consumeAuthRateLimit, rateLimitResponse } from "@/lib/auth/rate-limit";
 
 const DUMMY_PASSWORD_HASH = "$2b$12$OfUmlDF.LD99obmkGSoZtevMrp7wK.5SztMRarEKD52vC1rSPjOpy";
-const INVALID_CREDENTIALS = "E-mail, CNPJ ou senha incorretos.";
+const INVALID_CREDENTIALS = "E-mail ou senha incorretos, ou acesso não permitido.";
 
 export async function POST(request: Request) {
   if (!isTrustedPostOrigin(request)) return originDeniedResponse();
@@ -40,7 +40,7 @@ export async function POST(request: Request) {
     });
 
     const passwordMatches = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_PASSWORD_HASH);
-    const canSignIn = Boolean(user && passwordMatches && user.active && user.courier?.status !== "INACTIVE");
+    const canSignIn = Boolean(user && passwordMatches && user.active && user.role === "ADMIN");
 
     if (!canSignIn || !user) {
       await writeAuditLog({

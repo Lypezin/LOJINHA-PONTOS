@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { LoginForm } from "@/components/auth/auth-forms";
@@ -26,7 +25,7 @@ export default async function LoginPage({
         : params.erro === "identidade"
           ? "Os dados do aplicativo não correspondem a um único cadastro. Fale com a equipe responsável."
         : params.erro === "sso"
-          ? "Não foi possível concluir o acesso automático pelo aplicativo. Entre com seus dados abaixo ou abra novamente pelo app."
+          ? "Não foi possível concluir o acesso automático. Abra a Lojinha novamente pelo aplicativo ou procure o suporte."
           : params.senha === "redefinida"
             ? "Senha atualizada. Agora você já pode entrar."
             : params.cadastro === "concluido"
@@ -35,16 +34,9 @@ export default async function LoginPage({
 
   return (
     <AuthShell
-      title="Que bom ter você de volta"
-      description="Entre para acompanhar seu saldo de pontos e escolher o próximo prêmio."
-      footer={
-        <p>
-          Ainda não tem uma conta?{" "}
-          <Link href="/cadastro" className="font-semibold text-[var(--brand-blue)] hover:underline">
-            Criar minha conta
-          </Link>
-        </p>
-      }
+      title="Acesso administrativo"
+      description="Administradores entram com e-mail e senha. Entregadores devem abrir a Lojinha pelo aplicativo EntreGô."
+      footer={null}
     >
       <LoginForm initialMessage={initialMessage} />
     </AuthShell>
