@@ -13,6 +13,7 @@ import { DomainError } from "@/lib/domain-error";
 import { apiError } from "@/lib/http";
 
 export const runtime = "nodejs";
+export const maxDuration = 120;
 
 function safeImportError(error: unknown) {
   if (error instanceof DomainError) return apiError(error);
@@ -33,8 +34,8 @@ export async function POST(request: Request) {
     if (!isTrustedPostOrigin(request)) {
       throw new DomainError("Origem da solicitação não permitida.", "INVALID_ORIGIN", 403);
     }
-    await requireAdmin();
-    const upload = await readImportUpload(request);
+    const admin = await requireAdmin();
+    const upload = await readImportUpload(request, admin.id);
     const guideEntries = await getCnpjGuideSourceEntries();
     const parsed = await parseImportWorkbook(upload.buffer, {
       filename: upload.filename,

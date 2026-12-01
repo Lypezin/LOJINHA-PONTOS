@@ -39,6 +39,7 @@ function responseError(data: unknown, fallback: string) {
 export function ImportWizard({ defaultPointsColumn }: { defaultPointsColumn: string }) {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const stagedRef = useRef<{ file: File; uploadId: string } | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [pointsColumn, setPointsColumn] = useState(defaultPointsColumn);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
@@ -46,12 +47,18 @@ export function ImportWizard({ defaultPointsColumn }: { defaultPointsColumn: str
   const [pending, setPending] = useState<"preview" | "commit" | "">("");
   const [error, setError] = useState("");
 
-  function payload() {
+  async function payload(previewHash?: string) {
     if (!file) throw new Error("Selecione uma planilha .xlsx para continuar.");
-    const form = new FormData();
-    form.set("file", file);
-    form.set("pointsColumn", pointsColumn || "R");
-    return form;
+    if (!file.name.toLowerCase().endsWith(".xlsx") || file.size <= 0 || file.size > 20 * 1024 * 1024) throw new Error("Selecione uma planilha .xlsx de até 20 MB.");
+    if (!stagedRef.current || stagedRef.current.file !== file) {
+      const response = await fetch("/api/admin/imports/stage", { method: "POST" });
+      const data = await response.json().catch(() => null) as { data?: { uploadId: string; uploadUrl: string } } | null;
+      if (!response.ok || !data?.data?.uploadId || !data.data.uploadUrl) throw new Error(responseError(data, "Não foi possível preparar o envio da planilha."));
+      const uploaded = await fetch(data.data.uploadUrl, { method: "PUT", headers: { "content-type": "application/octet-stream" }, body: file });
+      if (!uploaded.ok) throw new Error(uploaded.status === 413 ? "A planilha excede o limite de 20 MB." : "Não foi possível enviar a planilha. Tente novamente.");
+      stagedRef.current = { file, uploadId: data.data.uploadId };
+    }
+    return JSON.stringify({ uploadId: stagedRef.current.uploadId, filename: file.name, pointsColumn: pointsColumn || "R", ...(previewHash ? { previewHash } : {}) });
   }
 
   async function analyze(event?: FormEvent<HTMLFormElement>) {
@@ -60,9 +67,9 @@ export function ImportWizard({ defaultPointsColumn }: { defaultPointsColumn: str
     setError("");
     setResult(null);
     try {
-      const response = await fetch("/api/admin/imports/preview", { method: "POST", body: payload() });
-      const data = (await response.json()) as { ok?: boolean; data?: ImportPreview; error?: unknown };
-      if (!response.ok || !data.data) throw new Error(responseError(data, "Não foi possível analisar a planilha."));
+      const response = await fetch("/api/admin/imports/preview", { method: "POST", headers: { "content-type": "application/json" }, body: await payload() });
+      const data = (await response.json().catch(() => null)) as { ok?: boolean; data?: ImportPreview; error?: unknown } | null;
+      if (!response.ok || !data?.data) throw new Error(responseError(data, response.status === 413 ? "A planilha excede o limite permitido." : "Não foi possível analisar a planilha."));
       setPreview(data.data);
       setPointsColumn(data.data.selection.pointsColumnLetter || data.data.selection.pointsColumn);
     } catch (caught) {
@@ -77,9 +84,10 @@ export function ImportWizard({ defaultPointsColumn }: { defaultPointsColumn: str
     setPending("commit");
     setError("");
     try {
-      const response = await fetch("/api/admin/imports/commit", { method: "POST", body: payload() });
-      const data = (await response.json()) as { ok?: boolean; data?: CommitResult; error?: unknown };
-      if (!response.ok || !data.data) throw new Error(responseError(data, "Não foi possível importar a planilha."));
+      if (!preview) throw new Error("Gere uma prévia antes de importar.");
+      const response = await fetch("/api/admin/imports/commit", { method: "POST", headers: { "content-type": "application/json" }, body: await payload(preview.fileHash) });
+      const data = (await response.json().catch(() => null)) as { ok?: boolean; data?: CommitResult; error?: unknown } | null;
+      if (!response.ok || !data?.data) throw new Error(responseError(data, response.status === 413 ? "A planilha excede o limite permitido." : "Não foi possível importar a planilha."));
       setResult(data.data);
       router.refresh();
     } catch (caught) {
@@ -91,6 +99,7 @@ export function ImportWizard({ defaultPointsColumn }: { defaultPointsColumn: str
 
   function reset() {
     setFile(null);
+    stagedRef.current = null;
     setPreview(null);
     setResult(null);
     setError("");
@@ -123,7 +132,7 @@ export function ImportWizard({ defaultPointsColumn }: { defaultPointsColumn: str
       </div>
 
       <form onSubmit={analyze} className="mt-6 grid gap-4 lg:grid-cols-[1.5fr_0.7fr_auto] lg:items-end">
-        <div><label htmlFor="import-file" className="mb-1.5 block text-sm font-bold text-[var(--brand-navy)]">Planilha Excel</label><input ref={fileInputRef} id="import-file" type="file" accept=".xlsx" required className={fieldClass} onChange={(event) => { setFile(event.target.files?.[0] ?? null); setPreview(null); setResult(null); }} /><p className="mt-1 text-xs text-slate-500">Formato aceito: .xlsx</p></div>
+        <div><label htmlFor="import-file" className="mb-1.5 block text-sm font-bold text-[var(--brand-navy)]">Planilha Excel</label><input ref={fileInputRef} id="import-file" type="file" accept=".xlsx" required className={fieldClass} onChange={(event) => { stagedRef.current = null; setFile(event.target.files?.[0] ?? null); setPreview(null); setResult(null); }} /><p className="mt-1 text-xs text-slate-500">Formato aceito: .xlsx, até 20 MB</p></div>
         <div><label htmlFor="points-column" className="mb-1.5 block text-sm font-bold text-[var(--brand-navy)]">Coluna de pontos</label>{preview ? <select id="points-column" className={fieldClass} value={pointsColumn} onChange={(event) => { setPointsColumn(event.target.value); setPreview(null); }}>{preview.columns.map((column) => <option key={column.index} value={column.letter}>{column.letter} — {column.header || "Sem cabeçalho"}</option>)}</select> : <input id="points-column" className={`${fieldClass} tabular-nums`} value={pointsColumn} required onChange={(event) => setPointsColumn(event.target.value)} placeholder="R" />}</div>
         <Button type="submit" disabled={pending !== "" || !file}><Upload className="size-4" aria-hidden="true" />{pending === "preview" ? "Analisando…" : preview ? "Atualizar prévia" : "Gerar prévia"}</Button>
       </form>

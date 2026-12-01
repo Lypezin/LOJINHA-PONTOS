@@ -15,6 +15,8 @@ export interface ImportUpload {
   filename: string;
   periodKey: string | null;
   pointsColumn: string | number | null;
+  uploadId?: string;
+  previewHash?: string;
 }
 
 function invalidArchive(): never {
@@ -88,7 +90,7 @@ export function validateXlsxArchive(buffer: Buffer) {
   if (cursor !== centralOffset + centralSize) invalidArchive();
 }
 
-export async function readImportUpload(request: Request): Promise<ImportUpload> {
+export async function readImportUpload(request: Request, adminId?: string): Promise<ImportUpload> {
   const contentLength = Number(request.headers.get("content-length"));
   if (Number.isFinite(contentLength) && contentLength > MAX_IMPORT_REQUEST_SIZE) {
     throw new DomainError(
@@ -98,6 +100,11 @@ export async function readImportUpload(request: Request): Promise<ImportUpload> 
     );
   }
   const contentType = request.headers.get("content-type") ?? "";
+  if (contentType.toLowerCase().startsWith("application/json")) {
+    if (!adminId) throw new DomainError("Acesso não autorizado.", "AUTH_REQUIRED", 401);
+    const { readStagedImport } = await import("@/features/imports/staged-upload");
+    return readStagedImport(request, adminId);
+  }
   if (!contentType.toLowerCase().startsWith("multipart/form-data")) {
     throw new DomainError(
       "Envie a planilha como multipart/form-data.",

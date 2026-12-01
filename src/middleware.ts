@@ -44,13 +44,16 @@ export function middleware(request: NextRequest) {
 
   // Content Security Policy
   const frameAncestors = allowedOrigins.length > 0 ? `'self' ${allowedOrigins.join(" ")}` : "'none'";
+  const storageOrigin = /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(process.env.SUPABASE_URL ?? "")
+    ? (process.env.SUPABASE_URL ?? "").replace(/\/$/, "")
+    : "";
   const cspHeader = `
     default-src 'self';
     script-src 'self' 'unsafe-inline' 'unsafe-eval';
     style-src 'self' 'unsafe-inline';
     img-src 'self' data: blob: http: https:;
     font-src 'self' data:;
-    connect-src 'self';
+    connect-src 'self' ${storageOrigin};
     frame-ancestors ${frameAncestors};
   `.replace(/\s{2,}/g, " ").trim();
 
