@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { getCurrentAccount } from "@/features/points/period";
+import { archivedImportDetails } from "@/features/imports/archive";
 import { requirePageUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { formatCurrency, formatDate, formatDateTime, formatPoints } from "@/lib/format";
@@ -57,7 +58,6 @@ export default async function HistoryPage() {
     db.redemption.findMany({
       where: { courierId: user.courierId },
       orderBy: { requestedAt: "desc" },
-      take: 50,
       select: {
         id: true,
         code: true,
@@ -76,13 +76,11 @@ export default async function HistoryPage() {
     db.pointAccount.findMany({
       where: { courierId: user.courierId },
       orderBy: { period: { startsAt: "desc" } },
-      take: 12,
       select: {
         id: true,
         period: { select: { key: true, year: true, month: true, startsAt: true, endsAt: true } },
         entries: {
           orderBy: { createdAt: "desc" },
-          take: 40,
           select: {
             id: true,
             type: true,
@@ -90,6 +88,8 @@ export default async function HistoryPage() {
             balanceAfter: true,
             description: true,
             createdAt: true,
+            referenceType: true,
+            referenceId: true,
             importBatch: {
               select: {
                 filename: true,
@@ -107,6 +107,8 @@ export default async function HistoryPage() {
   ]);
 
   const entries = accounts.flatMap((item) => item.entries.map((entry) => ({ ...entry, period: item.period })));
+  const archiveIds = entries.flatMap((entry) => !entry.importBatch && entry.referenceType === "IMPORT_BATCH" && entry.referenceId ? [entry.referenceId] : []);
+  const archived = await archivedImportDetails(archiveIds, user.courierId);
 
   return (
     <div className="space-y-8">
@@ -254,7 +256,9 @@ export default async function HistoryPage() {
             </div>
             <div className="divide-y divide-slate-200/70">
               {entries.map((entry) => {
-                const dailyPoints = readDailyPoints(entry.importBatch?.snapshots[0]?.dailyPoints);
+                const archivedImport = entry.referenceId ? archived.get(entry.referenceId) : undefined;
+                const dailyPoints = readDailyPoints(entry.importBatch?.snapshots[0]?.dailyPoints ?? archivedImport?.dailyPoints);
+                const filename = entry.importBatch?.filename ?? archivedImport?.filename;
                 return (
                   <article
                     key={entry.id}
@@ -280,12 +284,12 @@ export default async function HistoryPage() {
                               </div>
                             ))}
                           </div>
-                          {entry.importBatch?.filename ? (
+                          {filename ? (
                             <p
                               className="mt-2 truncate border-t border-slate-200/70 pt-2 text-[11px] text-slate-400"
-                              title={entry.importBatch.filename}
+                              title={filename}
                             >
-                              Arquivo: {entry.importBatch.filename}
+                              Arquivo: {filename}
                             </p>
                           ) : null}
                         </details>

@@ -62,10 +62,6 @@ export default async function StorePage() {
             Olá, {firstName}
           </h1>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-600">
-          <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
-          1 pedido = 1 pt • PIX 50%
-        </span>
       </div>
 
       <section
