@@ -16,9 +16,9 @@ function dataRow(date: Date, id: string, name: string, points: number | string) 
   return values;
 }
 
-async function workbookBuffer(invalidPoints = false, includeCnpjSheet = true) {
+async function workbookBuffer(invalidPoints = false, includeCnpjSheet = true, sheetName = "BANCO DE DADOS") {
   const workbook = new ExcelJS.Workbook();
-  const data = workbook.addWorksheet("BANCO DE DADOS");
+  const data = workbook.addWorksheet(sheetName);
   data.addRow(["Relatório mensal"]);
   const headers = new Array<string>(18).fill("");
   headers[0] = "data_do_periodo";
@@ -49,6 +49,20 @@ async function workbookBuffer(invalidPoints = false, includeCnpjSheet = true) {
 }
 
 describe("Excel import aggregation", () => {
+  it("identifica uma única guia de desempenho pelos cabeçalhos mesmo com outro nome", async () => {
+    const parsed = await parseImportWorkbook(await workbookBuffer(false, false, "performance-2026-11-16"), { filename: "performance.xlsx" });
+    expect(parsed.dataSheet).toBe("performance-2026-11-16");
+    expect(parsed.totalPoints).toBe(13);
+  });
+
+  it("não escolhe uma guia arbitrariamente quando há mais de uma opção válida", async () => {
+    const workbook = new ExcelJS.Workbook();
+    for (const name of ["Desempenho A", "Desempenho B"]) {
+      workbook.addWorksheet(name).addRow(["data_do_periodo", "id_da_pessoa_entregadora", "pessoa_entregadora"]);
+    }
+    await expect(parseImportWorkbook(Buffer.from(await workbook.xlsx.writeBuffer()), { filename: "dados.xlsx" })).rejects.toThrow(/mais de uma guia/i);
+  });
+
   it("detects shifted headers, defaults to column R and aggregates rows by UUID", async () => {
     const parsed = await parseImportWorkbook(await workbookBuffer(), {
       filename: "entregadores.xlsx",

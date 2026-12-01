@@ -128,7 +128,7 @@ export function ImportWizard({ defaultPointsColumn }: { defaultPointsColumn: str
 
       <div className="mt-7">
         <h2 id="wizard-title" className="text-balance text-xl font-extrabold text-[var(--brand-navy)]">Nova importação de pontos</h2>
-        <p className="mt-2 text-pretty text-sm leading-6 text-slate-600">Envie a guia BANCO DE DADOS. A Guia de CNPJ interna é aplicada automaticamente; se o Excel também tiver DADOS CNPJ, ela será usada como complemento. A prévia não altera o banco.</p>
+        <p className="mt-2 text-pretty text-sm leading-6 text-slate-600">Envie a planilha de desempenho dos entregadores. A guia de dados é reconhecida pelos cabeçalhos; a base interna de CNPJ é aplicada automaticamente. A prévia não altera o banco.</p>
       </div>
 
       <form onSubmit={analyze} className="mt-6 grid gap-4 lg:grid-cols-[1.5fr_0.7fr_auto] lg:items-end">

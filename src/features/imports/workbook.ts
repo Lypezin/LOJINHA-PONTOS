@@ -118,6 +118,20 @@ function hashSourceKey(normalizedName: string, cnpj: string): string {
 function resolveSheet(workbook: ExcelJS.Workbook, expectedName: string): ExcelJS.Worksheet {
   const target = normalizeName(expectedName);
   const resolved = workbook.worksheets.find((sheet) => normalizeName(sheet.name) === target);
+  if (!resolved && expectedName === DATA_SHEET_NAME) {
+    const candidates = workbook.worksheets.filter((sheet) => {
+      if (sheet.columnCount > MAX_WORKSHEET_COLUMNS) return false;
+      const rows: Row[] = [];
+      for (let number = 1; number <= Math.min(sheet.rowCount, HEADER_SCAN_LIMIT); number += 1) {
+        const row: Row = [];
+        for (let column = 1; column <= sheet.columnCount; column += 1) row.push(primitiveCellValue(sheet.getRow(number).getCell(column).value));
+        rows.push(row);
+      }
+      return findHeaderRow(rows, [DATA_ALIASES.externalCourierId, DATA_ALIASES.name, DATA_ALIASES.date]) >= 0;
+    });
+    if (candidates.length === 1) return candidates[0];
+    if (candidates.length > 1) throw new ImportWorkbookError("Há mais de uma guia com dados de entregadores. Renomeie a guia desejada para BANCO DE DADOS.", "MISSING_SHEET");
+  }
   if (!resolved) {
     throw new ImportWorkbookError(
       `A planilha precisa conter a guia ${expectedName}.`,
