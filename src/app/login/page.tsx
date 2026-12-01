@@ -38,6 +38,12 @@ export default async function LoginPage({
       description="Administradores entram com e-mail e senha. Entregadores devem abrir a Lojinha pelo aplicativo EntreGô."
       footer={null}
     >
+      {params.aviso === "id-ausente" ? (
+        <div role="status" className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm leading-6 text-amber-950">
+          <p className="font-semibold">Identificador não recebido do aplicativo</p>
+          <p className="mt-1">O aplicativo não enviou seu ID de entregador. Seus pontos podem não aparecer corretamente. Entre em contato com a equipe responsável para verificar seu cadastro.</p>
+        </div>
+      ) : null}
       <LoginForm initialMessage={initialMessage} />
     </AuthShell>
   );

@@ -15,6 +15,7 @@ import {
   sessionDurationMs,
 } from "@/lib/auth/session";
 import { describeDatabaseError } from "@/lib/db";
+import { APP_SSO_MISSING_ID_COOKIE, appSsoMissingId } from "@/lib/auth/app-sso-warning";
 
 const EMBEDDED_COOKIE_NAME = "lojinha_embedded";
 
@@ -39,7 +40,7 @@ function redirectWithNoStore(path: string, request: Request) {
   return response;
 }
 
-function applyEmbeddedCookie(response: NextResponse) {
+function applyEmbeddedCookie(response: NextResponse, missingId: boolean) {
   const maxAge = Math.floor(sessionDurationMs() / 1000);
   response.cookies.set(EMBEDDED_COOKIE_NAME, "1", {
     httpOnly: false,
@@ -47,6 +48,13 @@ function applyEmbeddedCookie(response: NextResponse) {
     sameSite: sessionCookieSameSite(),
     path: "/",
     maxAge,
+  });
+  response.cookies.set(APP_SSO_MISSING_ID_COOKIE, missingId ? "1" : "", {
+    httpOnly: true,
+    secure: cookieIsSecure(),
+    sameSite: sessionCookieSameSite(),
+    path: "/",
+    maxAge: missingId ? maxAge : 0,
   });
 }
 
@@ -73,6 +81,7 @@ function rateScopeFromParams(params: URLSearchParams) {
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const scope = rateScopeFromParams(url.searchParams);
+  let missingId = false;
 
   try {
     const limit = await consumeAuthRateLimit(request, "app-sso", scope, AUTH_RATE_LIMITS.appSso);
@@ -81,6 +90,7 @@ export async function GET(request: Request) {
     }
 
     const input = parseAppSsoRequest(url.searchParams);
+    missingId = appSsoMissingId(input);
     const result = await resolveAndProvisionAppCourier(input);
 
     await createSession(result.userId, request);
@@ -101,7 +111,7 @@ export async function GET(request: Request) {
     });
 
     const response = redirectWithNoStore(input.next, request);
-    applyEmbeddedCookie(response);
+    applyEmbeddedCookie(response, missingId);
     return response;
   } catch (error) {
     const reason = error instanceof AppSsoError ? error.code : "INTERNAL";
@@ -119,7 +129,8 @@ export async function GET(request: Request) {
       },
     }).catch(() => undefined);
 
-    return redirectWithNoStore(errorRedirectPath(error), request);
+    const errorPath = errorRedirectPath(error);
+    return redirectWithNoStore(missingId ? `${errorPath}&aviso=id-ausente` : errorPath, request);
   }
 }
 
@@ -185,7 +196,7 @@ export async function POST(request: Request) {
       provisioned: result.provisioned,
       redirectTo: input.next,
     });
-    applyEmbeddedCookie(response);
+    applyEmbeddedCookie(response, appSsoMissingId(input));
     return response;
   } catch (error) {
     if (error instanceof AppSsoError) {
