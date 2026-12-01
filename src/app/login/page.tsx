@@ -23,6 +23,8 @@ export default async function LoginPage({
       ? "A Lojinha ainda não está disponível na sua cidade. Fale com a equipe responsável para mais informações."
       : params.erro === "inativo"
         ? "Seu cadastro está inativo no momento. Fale com a equipe responsável para mais informações."
+        : params.erro === "identidade"
+          ? "Os dados do aplicativo não correspondem a um único cadastro. Fale com a equipe responsável."
         : params.erro === "sso"
           ? "Não foi possível concluir o acesso automático pelo aplicativo. Entre com seus dados abaixo ou abra novamente pelo app."
           : params.senha === "redefinida"

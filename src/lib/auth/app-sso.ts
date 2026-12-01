@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs";
 import { MatchStatus, Prisma } from "@prisma/client";
 import { normalizeName } from "@/features/imports/normalization";
 import { cnpjStorageCandidates } from "@/lib/auth/identity";
+import { digitsOnly } from "@/lib/documents";
 import {
   AppSsoError,
   type AppSsoInput,
@@ -52,20 +53,21 @@ async function findCourierForApp(
   tx: Prisma.TransactionClient,
   input: AppSsoInput,
 ): Promise<MatchedCourier | null> {
+  const matches: MatchedCourier[] = [];
   if (input.externalCourierId) {
     const byExternal = await tx.courier.findUnique({
       where: { externalCourierId: input.externalCourierId },
       select: COURIER_SELECT,
     });
-    if (byExternal) return byExternal;
+    if (byExternal) matches.push(byExternal);
   }
 
   if (input.cnpj) {
-    const byCnpj = await tx.courier.findFirst({
+    const byCnpj = await tx.courier.findMany({
       where: { cnpj: { in: cnpjStorageCandidates(input.cnpj) } },
       select: COURIER_SELECT,
     });
-    if (byCnpj) return byCnpj;
+    matches.push(...byCnpj);
   }
 
   if (input.cpf) {
@@ -73,10 +75,19 @@ async function findCourierForApp(
       where: { cpf: input.cpf },
       select: COURIER_SELECT,
     });
-    if (byCpf) return byCpf;
+    if (byCpf) matches.push(byCpf);
   }
-
-  return null;
+  const ids = new Set(matches.map((courier) => courier.id));
+  const courier = matches[0] ?? null;
+  if (ids.size > 1 || (courier && (
+    (input.externalCourierId && courier.externalCourierId && input.externalCourierId !== courier.externalCourierId) ||
+    (input.cnpj && courier.cnpj && input.cnpj !== digitsOnly(courier.cnpj) &&
+      !(input.externalCourierId && input.externalCourierId === courier.externalCourierId && courier.cnpjMatchStatus === MatchStatus.AUTO_MATCHED)) ||
+    (input.cpf && courier.cpf && input.cpf !== digitsOnly(courier.cpf))
+  ))) {
+    throw new AppSsoError("IDENTITY_CONFLICT", "Os dados do aplicativo não correspondem a um único cadastro. Entre em contato com o suporte.", 409);
+  }
+  return courier;
 }
 
 export async function resolveAndProvisionAppCourier(input: AppSsoInput): Promise<{
@@ -119,14 +130,18 @@ export async function resolveAndProvisionAppCourier(input: AppSsoInput): Promise
         if (!externalTaken) updateData.externalCourierId = input.externalCourierId;
       }
 
-      if (!courier.cnpj && input.cnpj) {
+      if (input.cnpj && (!courier.cnpj || (digitsOnly(courier.cnpj) === input.cnpj && courier.cnpjMatchStatus !== MatchStatus.MANUAL_MATCHED) || (
+        courier.cnpjMatchStatus === MatchStatus.AUTO_MATCHED && input.externalCourierId === courier.externalCourierId
+      ))) {
         const cnpjTaken = await tx.courier.findFirst({
           where: { cnpj: { in: cnpjStorageCandidates(input.cnpj) } },
           select: { id: true },
         });
-        if (!cnpjTaken) {
+        if (!cnpjTaken || cnpjTaken.id === courier.id) {
           updateData.cnpj = input.cnpj;
           updateData.cnpjMatchStatus = MatchStatus.MANUAL_MATCHED;
+          updateData.cnpjMatchScore = 1;
+          updateData.sourceCnpjName = null;
         }
       }
 

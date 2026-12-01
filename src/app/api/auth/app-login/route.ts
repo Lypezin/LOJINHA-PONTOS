@@ -53,6 +53,7 @@ function applyEmbeddedCookie(response: NextResponse) {
 function errorRedirectPath(error: unknown) {
   if (error instanceof AppSsoError) {
     if (error.code === "CITY_UNAVAILABLE") return "/login?cidade=indisponivel";
+    if (error.code === "IDENTITY_CONFLICT") return "/login?erro=identidade";
     if (error.code === "COURIER_INACTIVE" || error.code === "USER_INACTIVE") return "/login?erro=inativo";
   }
   return "/login?erro=sso";

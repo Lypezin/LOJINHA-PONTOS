@@ -17,6 +17,7 @@ import {
   repairTextEncoding,
 } from "@/features/imports/normalization";
 import type {
+  CnpjMatch,
   CnpjSourceEntry,
   CourierAggregate,
   ImportColumn,
@@ -374,7 +375,7 @@ export async function parseImportWorkbook(
   }
 
   const dataWorksheet = resolveSheet(workbook, DATA_SHEET_NAME);
-  const cnpjWorksheet = findOptionalSheet(workbook, CNPJ_SHEET_NAME);
+  const cnpjWorksheet = options.matchCnpj === false ? null : findOptionalSheet(workbook, CNPJ_SHEET_NAME);
   if (
     dataWorksheet.rowCount > MAX_DATA_ROWS ||
     (cnpjWorksheet?.rowCount ?? 0) > MAX_CNPJ_ROWS ||
@@ -592,11 +593,11 @@ export async function parseImportWorkbook(
       });
     }
   }
-  for (const entry of options.guideEntries ?? []) {
+  for (const entry of options.matchCnpj === false ? [] : options.guideEntries ?? []) {
     if (!cnpjBySourceKey.has(entry.sourceKey)) cnpjBySourceKey.set(entry.sourceKey, entry);
   }
   const cnpjEntries = [...cnpjBySourceKey.values()];
-  const cnpjMatches = matchCouriersToCnpj(aggregates, cnpjEntries);
+  const cnpjMatches = options.matchCnpj === false ? new Map<string, CnpjMatch>() : matchCouriersToCnpj(aggregates, cnpjEntries);
   const matchCounts = countMatches(cnpjMatches);
   for (let index = 0; index < matchCounts.ambiguous; index += 1) {
     issues.add(
@@ -631,7 +632,7 @@ export async function parseImportWorkbook(
     filename: options.filename,
     fileHash: hashBuffer(buffer),
     dataSheet: dataWorksheet.name,
-    cnpjSheet: cnpjWorksheet?.name ?? "Guia interna de CNPJ",
+    cnpjSheet: options.matchCnpj === false ? "Dados recebidos do aplicativo" : cnpjWorksheet?.name ?? "Guia interna de CNPJ",
     dataHeaderRow: dataHeaderIndex + 1,
     cnpjHeaderRow: cnpjHeaderIndex >= 0 ? cnpjHeaderIndex + 1 : 0,
     columns,

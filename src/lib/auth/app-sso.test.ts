@@ -34,6 +34,15 @@ describe("app SSO parser & JWT verifier", () => {
     expect(hasAppSsoParams({ id: "uuid-123" })).toBe(true);
   });
 
+  it("normaliza UUID do aplicativo como o UUID importado na planilha", () => {
+    const parsed = parseAppSsoRequest(new URLSearchParams({ uuid: "047138F9-4004-4A4A-A54C-1CDEF7F17922" }), {} as NodeJS.ProcessEnv);
+    expect(parsed.externalCourierId).toBe("047138f9-4004-4a4a-a54c-1cdef7f17922");
+  });
+
+  it("não ignora documentos inválidos quando o UUID é válido", () => {
+    expect(() => parseAppSsoRequest(new URLSearchParams({ uuid: "047138f9-4004-4a4a-a54c-1cdef7f17922", cpf: "123" }), {} as NodeJS.ProcessEnv)).toThrowError(AppSsoError);
+  });
+
   it("valida token JWT HS256 e extrai campos em português/inglês", () => {
     const now = 1_800_000_000_000;
     const token = signHs256(

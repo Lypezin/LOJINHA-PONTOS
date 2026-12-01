@@ -49,6 +49,13 @@ async function workbookBuffer(invalidPoints = false, includeCnpjSheet = true, sh
 }
 
 describe("Excel import aggregation", () => {
+  it("importa pontos por UUID sem conciliação quando os documentos vêm do aplicativo", async () => {
+    const parsed = await parseImportWorkbook(await workbookBuffer(), { filename: "dados.xlsx", matchCnpj: false });
+    expect(parsed.totalPoints).toBe(13);
+    expect(parsed.cnpjEntries).toHaveLength(0);
+    expect(parsed.cnpjMatches.size).toBe(0);
+    expect(parsed.issues.filter((issue) => issue.code.startsWith("CNPJ_"))).toHaveLength(0);
+  });
   it("identifica uma única guia de desempenho pelos cabeçalhos mesmo com outro nome", async () => {
     const parsed = await parseImportWorkbook(await workbookBuffer(false, false, "performance-2026-11-16"), { filename: "performance.xlsx" });
     expect(parsed.dataSheet).toBe("performance-2026-11-16");

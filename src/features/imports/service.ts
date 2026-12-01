@@ -197,7 +197,7 @@ async function bulkUpdateCouriers(
     if (!existing) return [];
     const automatedMatch = desiredMatch(parsed.cnpjMatches.get(aggregate.externalCourierId));
     const match =
-      existing.cnpjMatchStatus === MatchStatus.MANUAL_MATCHED
+      existing.cnpj !== null || existing.cnpjMatchStatus === MatchStatus.MANUAL_MATCHED
         ? {
             cnpj: existing.cnpj,
             sourceCnpjName: existing.sourceCnpjName,
@@ -229,22 +229,22 @@ async function bulkUpdateCouriers(
         "tag" = incoming."tag"::text,
         "source" = incoming."source"::text,
         "cnpj" = CASE
-          WHEN courier."cnpjMatchStatus" = 'MANUAL_MATCHED'::"MatchStatus"
+          WHEN courier."cnpj" IS NOT NULL OR courier."cnpjMatchStatus" = 'MANUAL_MATCHED'::"MatchStatus"
             THEN courier."cnpj"
           ELSE incoming."cnpj"::text
         END,
         "sourceCnpjName" = CASE
-          WHEN courier."cnpjMatchStatus" = 'MANUAL_MATCHED'::"MatchStatus"
+          WHEN courier."cnpj" IS NOT NULL OR courier."cnpjMatchStatus" = 'MANUAL_MATCHED'::"MatchStatus"
             THEN courier."sourceCnpjName"
           ELSE incoming."sourceCnpjName"::text
         END,
         "cnpjMatchStatus" = CASE
-          WHEN courier."cnpjMatchStatus" = 'MANUAL_MATCHED'::"MatchStatus"
+          WHEN courier."cnpj" IS NOT NULL OR courier."cnpjMatchStatus" = 'MANUAL_MATCHED'::"MatchStatus"
             THEN courier."cnpjMatchStatus"
           ELSE incoming."cnpjMatchStatus"::text::"MatchStatus"
         END,
         "cnpjMatchScore" = CASE
-          WHEN courier."cnpjMatchStatus" = 'MANUAL_MATCHED'::"MatchStatus"
+          WHEN courier."cnpj" IS NOT NULL OR courier."cnpjMatchStatus" = 'MANUAL_MATCHED'::"MatchStatus"
             THEN courier."cnpjMatchScore"
           ELSE incoming."cnpjMatchScore"::double precision
         END,

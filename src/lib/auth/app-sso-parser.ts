@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { digitsOnly, isValidCnpj, isValidCpf } from "@/lib/documents";
 import { normalizeEmail } from "@/lib/auth/identity";
+import { isUuid, normalizeUuid } from "@/features/imports/normalization";
 
 export type AppSsoErrorCode =
   | "INVALID_TOKEN"
@@ -8,6 +9,8 @@ export type AppSsoErrorCode =
   | "SIGNED_TOKEN_REQUIRED"
   | "INVALID_KEY"
   | "MISSING_IDENTIFIER"
+  | "INVALID_IDENTIFIER"
+  | "IDENTITY_CONFLICT"
   | "COURIER_INACTIVE"
   | "USER_INACTIVE"
   | "CITY_UNAVAILABLE";
@@ -102,6 +105,11 @@ function asCleanString(value: unknown): string | null {
   return typeof value === "string" ? cleanAppParam(value) : null;
 }
 
+function normalizeExternalId(value: string | null): string | null {
+  if (!value) return null;
+  return (isUuid(value) ? normalizeUuid(value) : value).slice(0, 128);
+}
+
 export function verifyAppSsoToken(
   token: string,
   secret: string,
@@ -172,6 +180,9 @@ export function verifyAppSsoToken(
 
   const cnpj = rawCnpj && isValidCnpj(rawCnpj) ? digitsOnly(rawCnpj) : null;
   const cpf = rawCpf && isValidCpf(rawCpf) ? digitsOnly(rawCpf) : null;
+  if ((rawCnpj && !cnpj) || (rawCpf && !cpf)) {
+    throw new AppSsoError("INVALID_IDENTIFIER", "CPF ou CNPJ informado pelo aplicativo é inválido.", 400);
+  }
   const email =
     rawEmail && SIMPLE_EMAIL_PATTERN.test(rawEmail) && rawEmail.length <= 254
       ? normalizeEmail(rawEmail)
@@ -182,7 +193,7 @@ export function verifyAppSsoToken(
   }
 
   return {
-    externalCourierId: rawId?.slice(0, 128) ?? null,
+    externalCourierId: normalizeExternalId(rawId),
     cnpj,
     cpf,
     name: rawName?.slice(0, 120) ?? null,
@@ -229,6 +240,9 @@ export function parseAppSsoRequest(
 
   const cnpj = rawCnpj && isValidCnpj(rawCnpj) ? digitsOnly(rawCnpj) : null;
   const cpf = rawCpf && isValidCpf(rawCpf) ? digitsOnly(rawCpf) : null;
+  if ((rawCnpj && !cnpj) || (rawCpf && !cpf)) {
+    throw new AppSsoError("INVALID_IDENTIFIER", "CPF ou CNPJ informado pelo aplicativo é inválido.", 400);
+  }
   const email =
     rawEmail && SIMPLE_EMAIL_PATTERN.test(rawEmail) && rawEmail.length <= 254
       ? normalizeEmail(rawEmail)
@@ -243,7 +257,7 @@ export function parseAppSsoRequest(
   }
 
   return {
-    externalCourierId: externalCourierId?.slice(0, 128) ?? null,
+    externalCourierId: normalizeExternalId(externalCourierId),
     cnpj,
     cpf,
     name: rawName?.slice(0, 120) ?? null,

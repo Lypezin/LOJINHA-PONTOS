@@ -110,6 +110,7 @@ export interface ParseImportOptions {
   pointsColumn?: string | number | null;
   periodKey?: string | null;
   guideEntries?: CnpjSourceEntry[];
+  matchCnpj?: boolean;
 }
 
 export interface ImportPreviewResponse {
