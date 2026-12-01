@@ -134,7 +134,7 @@ export default async function AdminReconciliationPage({ searchParams }: { search
       <PageHeader
         eyebrow="Nomes e CNPJ"
         title="Conciliação"
-        description={`${matchedTotal.toLocaleString("pt-BR")} entregadores com CNPJ. Mantenha a guia interna atualizada e ela será usada automaticamente nas importações mensais.`}
+        description={`${matchedTotal.toLocaleString("pt-BR")} entregadores com CNPJ. Consulte os registros e ajuste vínculos quando necessário.`}
       />
       <nav className="flex flex-wrap gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm" aria-label="Seções da conciliação">
         {tabs.map(({ id, label, icon: Icon }) => (
