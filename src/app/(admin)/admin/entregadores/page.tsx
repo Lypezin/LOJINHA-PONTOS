@@ -1,7 +1,10 @@
 import type { CourierStatus, Prisma } from "@prisma/client";
+import Link from "next/link";
+import { UserPlus } from "lucide-react";
 
 import { CourierManager, type AdminCourier } from "@/components/admin/courier-manager";
 import { PageHeader } from "@/components/ui/page-header";
+import { buttonStyles } from "@/components/ui/button";
 import { ensureCurrentPeriod } from "@/features/points/period";
 import { requirePageAdmin } from "@/lib/auth/session";
 import { db } from "@/lib/db";
@@ -76,6 +79,7 @@ export default async function AdminCouriersPage({ searchParams }: { searchParams
         eyebrow={periodLabel(period)}
         title="Entregadores"
         description="Consulte o saldo atual, corrija dados cadastrais e registre ajustes de pontos com motivo e saldo antes/depois."
+        action={<Link href="/admin/entregadores/primeiros-acessos" className={buttonStyles({ variant: "secondary" })}><UserPlus className="size-4" aria-hidden="true" />Histórico de primeiros acessos</Link>}
       />
       <CourierManager couriers={data} total={total} page={page} query={query} status={status} />
     </div>

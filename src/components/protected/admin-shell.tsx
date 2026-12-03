@@ -12,6 +12,7 @@ import {
   Settings,
   Trophy,
   UserCog,
+  UserPlus,
   UserRound,
   UserRoundSearch,
   UsersRound,
@@ -36,6 +37,7 @@ const navGroups = [
     label: "Base e Pontos",
     items: [
       { href: "/admin/entregadores", label: "Entregadores", icon: UsersRound },
+      { href: "/admin/entregadores/primeiros-acessos", label: "Primeiros acessos", icon: UserPlus },
       { href: "/admin/importacoes", label: "Importações", icon: FileSpreadsheet },
       { href: "/admin/conciliacao", label: "Conciliação", icon: UserRoundSearch },
     ],
@@ -51,6 +53,11 @@ const navGroups = [
 ];
 
 function AdminNav({ pathname, closeOnNavigate = false }: { pathname: string; closeOnNavigate?: boolean }) {
+  const activeHref = navGroups
+    .flatMap((group) => group.items)
+    .filter(({ href }) => href === "/admin" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`))
+    .sort((left, right) => right.href.length - left.href.length)[0]?.href;
+
   return (
     <nav className="space-y-5" aria-label="Navegação administrativa">
       {navGroups.map((group) => (
@@ -60,7 +67,7 @@ function AdminNav({ pathname, closeOnNavigate = false }: { pathname: string; clo
           </p>
           <div className="space-y-0.5">
             {group.items.map(({ href, label, icon: Icon }) => {
-              const active = href === "/admin" ? pathname === href : pathname.startsWith(href);
+              const active = activeHref === href;
               const link = (
                 <Link
                   key={href}
