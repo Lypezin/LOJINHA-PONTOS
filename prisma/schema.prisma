@@ -43,6 +43,7 @@ enum ImportStatus {
 enum PointEntryType {
   IMPORT_CREDIT
   IMPORT_CORRECTION
+  ELITE_BONUS
   ADMIN_ADJUSTMENT
   REDEMPTION
   REFUND
@@ -302,7 +303,10 @@ model ImportCourierSnapshot {
   normalizedName    String
   sourceRowCount    Int
   points            Float
+  sourcePoints      Float        @default(0)
   dailyPoints       Json?
+  sourceDailyPoints Json?
+  eliteMultiplier   Float        @default(1)
   previousPoints    Float
   deltaPoints       Float
   warnings          Json?

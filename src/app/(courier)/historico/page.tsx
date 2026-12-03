@@ -17,6 +17,7 @@ export const metadata = { title: "Meus resgates" };
 const entryLabels = {
   IMPORT_CREDIT: "Crédito da planilha",
   IMPORT_CORRECTION: "Correção da importação",
+  ELITE_BONUS: "Bônus Elite",
   ADMIN_ADJUSTMENT: "Ajuste administrativo",
   REDEMPTION: "Resgate",
   REFUND: "Estorno",
@@ -32,7 +33,7 @@ function readDailyPoints(value: unknown) {
       typeof (item as { date?: unknown }).date === "string" &&
       /^\d{4}-\d{2}-\d{2}$/.test((item as { date: string }).date) &&
       typeof (item as { points?: unknown }).points === "number" &&
-      Number.isSafeInteger((item as { points: number }).points)
+      Number.isSafeInteger((item as { points: number }).points * 2)
     ) {
       return [
         {
