@@ -42,7 +42,7 @@ export async function POST(request: Request) {
       matchCnpj: false,
     });
     const preview = await buildImportPreview(parsed);
-    return NextResponse.json({ ok: true, data: preview });
+    return NextResponse.json({ ok: true, data: preview }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return safeImportError(error);
   }

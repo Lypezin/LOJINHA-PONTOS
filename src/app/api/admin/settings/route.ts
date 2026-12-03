@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { apiError } from "@/lib/http";
 import { isTrustedPostOrigin } from "@/lib/auth/origin";
 import { DomainError } from "@/lib/domain-error";
+import { MAX_ELITE_COURIER_IDS } from "@/features/imports/elite-shared";
 
 const schema = z.discriminatedUnion("key", [
   z.object({ key: z.literal("store.activeCities"), value: z.object({ cities: z.array(z.string().trim().min(1).max(100)).max(1000) }).strict() }).strict(),
@@ -19,6 +20,16 @@ const schema = z.discriminatedUnion("key", [
       const computed = [...value.letter].reduce((total, character) => total * 26 + character.charCodeAt(0) - 64, 0);
       if (computed !== value.index || computed > 16_384) {
         context.addIssue({ code: "custom", path: ["letter"], message: "A letra e o número da coluna não correspondem." });
+      }
+    }),
+  }).strict(),
+  z.object({
+    key: z.literal("points.eliteCourierIds"),
+    value: z.object({
+      ids: z.array(z.string().uuid().transform((id) => id.toLowerCase())).max(MAX_ELITE_COURIER_IDS),
+    }).strict().superRefine((value, context) => {
+      if (new Set(value.ids).size !== value.ids.length) {
+        context.addIssue({ code: "custom", path: ["ids"], message: "Remova os IDs duplicados." });
       }
     }),
   }).strict(),
@@ -48,6 +59,11 @@ export async function PATCH(request: Request) {
     const input = schema.parse(await request.json());
     const value = input.value as Prisma.InputJsonValue;
     const setting = await db.$transaction(async (tx) => {
+      if (input.key === "points.eliteCourierIds") {
+        await tx.$queryRaw(Prisma.sql`
+          SELECT pg_advisory_xact_lock(hashtext(${`lojinha-setting:${input.key}`}))::text
+        `);
+      }
       const updated = await tx.systemSetting.upsert({
         where: { key: input.key },
         update: { value, updatedById: admin.id },

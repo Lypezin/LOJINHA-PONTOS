@@ -8,6 +8,7 @@ export type ImportIssueCode =
   | "MISSING_NAME"
   | "INVALID_POINTS"
   | "UNSAFE_POINTS_TOTAL"
+  | "UNSAFE_ELITE_POINTS_TOTAL"
   | "CONFLICTING_COURIER_DATA"
   | "COURIER_OMITTED_FROM_REIMPORT"
   | "INVALID_DATE"
@@ -116,6 +117,7 @@ export interface ParseImportOptions {
 export interface ImportPreviewResponse {
   filename: string;
   fileHash: string;
+  previewHash: string;
   sheets: {
     data: string;
     cnpj: string;
@@ -145,6 +147,10 @@ export interface ImportPreviewResponse {
     };
     errors: number;
     warnings: number;
+  };
+  elite: {
+    configuredIds: number;
+    matchedCouriers: number;
   };
   issues: ImportIssue[];
   canCommit: boolean;

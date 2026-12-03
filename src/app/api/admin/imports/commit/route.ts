@@ -42,10 +42,10 @@ export async function POST(request: Request) {
       pointsColumn: upload.pointsColumn,
       matchCnpj: false,
     });
-    if (upload.uploadId && (!upload.previewHash || upload.previewHash !== parsed.fileHash)) {
-      throw new DomainError("A planilha não corresponde à prévia. Gere uma nova prévia.", "PREVIEW_MISMATCH", 409);
+    if (upload.uploadId && !upload.previewHash) {
+      throw new DomainError("Gere uma nova prévia antes de importar.", "PREVIEW_MISMATCH", 409);
     }
-    const result = await commitImport({ parsed, adminUserId: admin.id });
+    const result = await commitImport({ parsed, adminUserId: admin.id, expectedPreviewHash: upload.previewHash });
     if (upload.uploadId) await deleteStagedImport(admin.id, upload.uploadId).catch(() => console.error("Falha ao limpar arquivo temporário."));
     return NextResponse.json(
       { ok: true, data: result },

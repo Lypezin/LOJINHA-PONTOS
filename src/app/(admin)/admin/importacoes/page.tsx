@@ -1,5 +1,6 @@
 import { FileSpreadsheet } from "lucide-react";
 import { ImportWizard } from "@/components/admin/import-wizard";
+import { EliteCourierIdsManager } from "@/components/admin/elite-courier-ids-manager";
 import { ArchiveImportButton } from "@/components/admin/archive-import-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
@@ -7,6 +8,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { requirePageAdmin } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { formatDateTime, formatPoints } from "@/lib/format";
+import { ELITE_SETTING_KEY, normalizeEliteCourierIds } from "@/features/imports/elite-shared";
 
 export const metadata = { title: "Importações" };
 
@@ -20,17 +22,21 @@ function importState(status: string) {
 
 export default async function AdminImportsPage() {
   await requirePageAdmin();
-  const [setting, batches, archivedSettings] = await Promise.all([
+  const [setting, eliteSetting, batches, archivedSettings] = await Promise.all([
     db.systemSetting.findUnique({ where: { key: "points.defaultColumn" }, select: { value: true } }),
+    db.systemSetting.findUnique({ where: { key: ELITE_SETTING_KEY }, select: { value: true } }),
     db.importBatch.findMany({ orderBy: { createdAt: "desc" }, take: 30, select: { id: true, filename: true, competenceKey: true, pointsColumn: true, status: true, rowCount: true, courierCount: true, totalPoints: true, warningCount: true, createdAt: true, period: { select: { status: true } } } }),
     db.systemSetting.findMany({ where: { key: { startsWith: "imports.archive." } }, orderBy: { createdAt: "desc" }, select: { key: true, value: true } }),
   ]);
   const value = setting?.value && typeof setting.value === "object" && !Array.isArray(setting.value) ? setting.value as Record<string, unknown> : {};
   const defaultColumn = typeof value.letter === "string" ? value.letter : "R";
+  const eliteValue = eliteSetting?.value && typeof eliteSetting.value === "object" && !Array.isArray(eliteSetting.value) ? eliteSetting.value as Record<string, unknown> : {};
+  const eliteCourierIds = normalizeEliteCourierIds(eliteValue.ids);
 
   return (
     <div className="space-y-8">
       <PageHeader eyebrow="Planilhas de pontos" title="Importações" />
+      <EliteCourierIdsManager key={eliteCourierIds.join(",")} initialIds={eliteCourierIds} />
       <ImportWizard defaultPointsColumn={defaultColumn} />
 
       <section aria-labelledby="history-title">

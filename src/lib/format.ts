@@ -1,4 +1,4 @@
-const pointsFormatter = new Intl.NumberFormat("pt-BR");
+const pointsFormatter = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
 const currencyFormatter = new Intl.NumberFormat("pt-BR", {
   style: "currency",
   currency: "BRL",

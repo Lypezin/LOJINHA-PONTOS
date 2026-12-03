@@ -13,10 +13,12 @@ type ImportColumn = { index: number; letter: string; header: string; normalizedH
 type ImportPreview = {
   filename: string;
   fileHash: string;
+  previewHash: string;
   sheets: { data: string; cnpj: string; dataHeaderRow: number; cnpjHeaderRow: number };
   columns: ImportColumn[];
   selection: { pointsColumn: string; pointsColumnIndex: number; pointsColumnLetter: string; periodKey: string | null; detectedPeriodKeys: string[]; dates: string[] };
   summary: { rows: number; couriers: number; totalPoints: number; cnpjRegistryEntries: number; cnpjMatches: { exact: number; fuzzy: number; ambiguous: number; notFound: number }; errors: number; warnings: number };
+  elite: { configuredIds: number; matchedCouriers: number };
   issues: ImportIssue[];
   canCommit: boolean;
   duplicate: boolean;
@@ -85,7 +87,7 @@ export function ImportWizard({ defaultPointsColumn }: { defaultPointsColumn: str
     setError("");
     try {
       if (!preview) throw new Error("Gere uma prévia antes de importar.");
-      const response = await fetch("/api/admin/imports/commit", { method: "POST", headers: { "content-type": "application/json" }, body: await payload(preview.fileHash) });
+      const response = await fetch("/api/admin/imports/commit", { method: "POST", headers: { "content-type": "application/json" }, body: await payload(preview.previewHash) });
       const data = (await response.json().catch(() => null)) as { ok?: boolean; data?: CommitResult; error?: unknown } | null;
       if (!response.ok || !data?.data) throw new Error(responseError(data, response.status === 413 ? "A planilha excede o limite permitido." : "Não foi possível importar a planilha."));
       setResult(data.data);
@@ -151,6 +153,7 @@ export function ImportWizard({ defaultPointsColumn }: { defaultPointsColumn: str
               ["Linhas", preview.summary.rows], ["Entregadores", preview.summary.couriers], ["Pontos", preview.summary.totalPoints], ["Avisos", preview.summary.warnings], ["Erros", preview.summary.errors],
             ].map(([label, value]) => <div key={String(label)} className="rounded-2xl border border-slate-200 p-4"><dt className="text-xs font-semibold text-slate-500">{label}</dt><dd className="mt-1 text-xl font-extrabold tabular-nums text-[var(--brand-navy)]">{formatPoints(Number(value))}</dd></div>)}
           </dl>
+          {preview.elite.configuredIds ? <p className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-semibold text-[var(--brand-blue-dark)]">Multiplicador Elite 1,5x aplicado a {formatPoints(preview.elite.matchedCouriers)} de {formatPoints(preview.summary.couriers)} entregadores.</p> : null}
 
           <div className="grid gap-5 lg:grid-cols-2">
             <section className="rounded-2xl bg-slate-50 p-5" aria-labelledby="sheet-summary"><h4 id="sheet-summary" className="font-extrabold text-[var(--brand-navy)]">Fonte dos dados</h4><dl className="mt-4 space-y-3 text-sm"><div className="flex justify-between gap-4"><dt className="text-slate-500">Planilha</dt><dd className="font-bold text-right text-[var(--brand-navy)]">{preview.sheets.data} • cabeçalho {preview.sheets.dataHeaderRow}</dd></div><div className="flex justify-between gap-4"><dt className="text-slate-500">Identificação</dt><dd className="font-bold text-right text-[var(--brand-navy)]">UUID da planilha e dados do aplicativo</dd></div></dl></section>

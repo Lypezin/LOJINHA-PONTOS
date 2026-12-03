@@ -44,9 +44,9 @@ export default async function AdminDashboardPage() {
         (SELECT COUNT(*)::int FROM "Product" WHERE "status" = 'ACTIVE'::"ProductStatus") AS "productCount",
         (SELECT COUNT(*)::int FROM "Redemption" WHERE "status" IN ('REQUESTED', 'APPROVED', 'PREPARING', 'READY')) AS "pendingRedemptions",
         (SELECT COUNT(*)::int FROM "Courier" WHERE "cnpj" IS NULL AND "status" <> 'INACTIVE'::"CourierStatus") AS "unresolvedMatches",
-        COALESCE(SUM("balancePoints"), 0)::int AS "balancePoints",
-        COALESCE(SUM("importedPoints"), 0)::int AS "importedPoints",
-        COALESCE(SUM("redeemedPoints"), 0)::int AS "redeemedPoints"
+        COALESCE(SUM("balancePoints"), 0)::double precision AS "balancePoints",
+        COALESCE(SUM("importedPoints"), 0)::double precision AS "importedPoints",
+        COALESCE(SUM("redeemedPoints"), 0)::double precision AS "redeemedPoints"
       FROM "PointAccount" AS account
       JOIN "MonthlyPeriod" AS activePeriod ON activePeriod."id" = account."periodId"
       WHERE activePeriod."status" = 'OPEN'::"PeriodStatus"

@@ -5,6 +5,7 @@ import {
   PointEntryType,
   Prisma,
 } from "@prisma/client";
+import { createHash } from "node:crypto";
 
 import type {
   CnpjMatch,
@@ -14,6 +15,7 @@ import type {
   ParsedImportWorkbook,
 } from "@/features/imports/types";
 import { MAX_DATABASE_INT } from "@/features/imports/normalization";
+import { ELITE_SETTING_KEY, normalizeEliteCourierIds } from "@/features/imports/elite-shared";
 import { getCnpjMatchCounts } from "@/features/imports/workbook";
 import { ensureCurrentPeriod } from "@/features/points/period";
 import { pointsCycleDefinitionForDate } from "@/features/points/cycle";
@@ -23,6 +25,7 @@ import { DomainError } from "@/lib/domain-error";
 interface CommitImportOptions {
   parsed: ParsedImportWorkbook;
   adminUserId: string;
+  expectedPreviewHash?: string;
 }
 
 export interface CommitImportResult {
@@ -75,6 +78,52 @@ function importDates(parsed: ParsedImportWorkbook) {
   return [...new Set(parsed.aggregates.flatMap((item) => item.dailyPoints.map((day) => day.date)))].sort();
 }
 
+function eliteIdsFromSetting(value: unknown) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return [];
+  return normalizeEliteCourierIds((value as Record<string, unknown>).ids);
+}
+
+function importPreviewHash(parsed: ParsedImportWorkbook, eliteIds: string[]) {
+  return createHash("sha256")
+    .update(JSON.stringify([
+      parsed.fileHash,
+      parsed.pointsColumn.header,
+      parsed.selectedPeriodKey,
+      [...eliteIds].sort(),
+    ]))
+    .digest("hex");
+}
+
+function scoreAggregates(aggregates: CourierAggregate[], eliteIds: string[]) {
+  const eliteIdSet = new Set(eliteIds);
+  let matchedCouriers = 0;
+  let totalPoints = 0;
+  let valid = true;
+  const scoredAggregates = aggregates.map((aggregate) => {
+    const isElite = eliteIdSet.has(aggregate.externalCourierId.toLowerCase());
+    const multiplier = isElite ? 1.5 : 1;
+    if (isElite) matchedCouriers += 1;
+    const points = aggregate.points * multiplier;
+    if (!Number.isSafeInteger(points * 2) || points < 0 || points > MAX_DATABASE_INT) valid = false;
+    totalPoints += points;
+    return {
+      ...aggregate,
+      points,
+      dailyPoints: aggregate.dailyPoints.map((day) => ({ ...day, points: day.points * multiplier })),
+    };
+  });
+  if (!Number.isSafeInteger(totalPoints * 2) || totalPoints > MAX_DATABASE_INT) valid = false;
+  return { aggregates: scoredAggregates, totalPoints, matchedCouriers, valid };
+}
+
+async function loadEliteIds(client: typeof db | Prisma.TransactionClient) {
+  const setting = await client.systemSetting.findUnique({
+    where: { key: ELITE_SETTING_KEY },
+    select: { value: true },
+  });
+  return eliteIdsFromSetting(setting?.value);
+}
+
 async function dateConflicts(client: Prisma.TransactionClient, parsed: ParsedImportWorkbook, now: Date) {
   const dates = importDates(parsed);
   const cycle = pointsCycleDefinitionForDate(now);
@@ -107,7 +156,16 @@ export async function buildImportPreview(
   parsed: ParsedImportWorkbook,
 ): Promise<ImportPreviewResponse> {
   let duplicateBatchId: string | null = null;
+  const eliteIds = await loadEliteIds(db);
+  const scoring = scoreAggregates(parsed.aggregates, eliteIds);
   const previewIssues = [...parsed.issues, ...await dateConflicts(db, parsed, new Date())];
+  if (!scoring.valid) {
+    previewIssues.push({
+      code: "UNSAFE_ELITE_POINTS_TOTAL",
+      severity: "error",
+      message: "A pontuação com o bônus Elite excede o limite seguro.",
+    });
+  }
   if (parsed.selectedPeriodKey) {
     const existing = await db.importBatch.findUnique({
       where: {
@@ -126,6 +184,7 @@ export async function buildImportPreview(
   return {
     filename: parsed.filename,
     fileHash: parsed.fileHash,
+    previewHash: importPreviewHash(parsed, eliteIds),
     sheets: {
       data: parsed.dataSheet,
       cnpj: parsed.cnpjSheet,
@@ -145,11 +204,15 @@ export async function buildImportPreview(
     summary: {
       rows: parsed.rowCount,
       couriers: parsed.aggregates.length,
-      totalPoints: parsed.totalPoints,
+      totalPoints: scoring.totalPoints,
       cnpjRegistryEntries: parsed.cnpjEntries.length,
       cnpjMatches: matches,
       errors: issueCount(previewIssues, "error"),
       warnings: issueCount(previewIssues, "warning"),
+    },
+    elite: {
+      configuredIds: eliteIds.length,
+      matchedCouriers: scoring.matchedCouriers,
     },
     issues: previewIssues,
     canCommit: parsed.canCommit && !duplicateBatchId && !previewIssues.some((issue) => issue.severity === "error"),
@@ -322,6 +385,7 @@ async function updateRegistryMatches(
 export async function commitImport({
   parsed,
   adminUserId,
+  expectedPreviewHash,
 }: CommitImportOptions): Promise<CommitImportResult> {
   if (!parsed.canCommit || !parsed.selectedPeriodKey) {
     throw new DomainError(
@@ -347,6 +411,30 @@ export async function commitImport({
         SELECT pg_advisory_xact_lock(hashtext(${`lojinha-import:${definition.key}`}))::text
           AS "lock"
       `);
+
+      await tx.$queryRaw(Prisma.sql`
+        SELECT pg_advisory_xact_lock(hashtext(${`lojinha-setting:${ELITE_SETTING_KEY}`}))::text
+      `);
+      const eliteSettings = await tx.$queryRaw<Array<{ value: unknown }>>(Prisma.sql`
+        SELECT "value" FROM "SystemSetting"
+        WHERE "key" = ${ELITE_SETTING_KEY}
+      `);
+      const eliteIds = eliteIdsFromSetting(eliteSettings[0]?.value);
+      if (expectedPreviewHash && expectedPreviewHash !== importPreviewHash(parsed, eliteIds)) {
+        throw new DomainError(
+          "A lista Elite mudou desde a prévia. Gere uma nova prévia.",
+          "PREVIEW_MISMATCH",
+          409,
+        );
+      }
+      const scoring = scoreAggregates(parsed.aggregates, eliteIds);
+      if (!scoring.valid) {
+        throw new DomainError(
+          "A pontuação com o bônus Elite excede o limite seguro.",
+          "UNSAFE_ELITE_POINTS_TOTAL",
+          422,
+        );
+      }
 
       const cyclePeriod = await tx.monthlyPeriod.upsert({
         where: { key: definition.key },
@@ -400,7 +488,7 @@ export async function commitImport({
           status: ImportStatus.PROCESSING,
           rowCount: parsed.rowCount,
           courierCount: parsed.aggregates.length,
-          totalPoints: parsed.totalPoints,
+          totalPoints: scoring.totalPoints,
           warningCount: parsedWarningCount,
           warnings: jsonValue(parsed.issues),
           createdById: adminUserId,
@@ -520,7 +608,7 @@ export async function commitImport({
 
       // Vincula externalCourierId em entregadores pré-criados pelo app (sem externalCourierId ainda)
       const claimedOwnerIds = new Set<string>();
-      for (const aggregate of parsed.aggregates) {
+      for (const aggregate of scoring.aggregates) {
         if (existingByExternalId.has(aggregate.externalCourierId)) continue;
         const match = effectiveParsed.cnpjMatches.get(aggregate.externalCourierId);
         if (match?.kind !== "EXACT" || !match.cnpj) continue;
@@ -623,7 +711,7 @@ export async function commitImport({
       const ledgerRows: Prisma.PointLedgerEntryCreateManyInput[] = [];
       const snapshotRows: Prisma.ImportCourierSnapshotCreateManyInput[] = [];
 
-      for (const aggregate of parsed.aggregates) {
+      for (const aggregate of scoring.aggregates) {
         const courierId = courierIdByExternalId.get(aggregate.externalCourierId)!;
         const account = existingAccountByCourierId.get(courierId);
         if (!account) {
@@ -637,7 +725,12 @@ export async function commitImport({
         const deltaPoints = aggregate.points;
         const importedPointsAfter = account.importedPoints + deltaPoints;
         const balanceAfter = account.balancePoints + deltaPoints;
-        if (importedPointsAfter < 0 || importedPointsAfter > MAX_DATABASE_INT || balanceAfter < 0 || balanceAfter > MAX_DATABASE_INT) {
+        if (
+          importedPointsAfter < 0 || importedPointsAfter > MAX_DATABASE_INT ||
+          balanceAfter < 0 || balanceAfter > MAX_DATABASE_INT ||
+          !Number.isSafeInteger(importedPointsAfter * 2) ||
+          !Number.isSafeInteger(balanceAfter * 2)
+        ) {
           throw new DomainError(
             "Uma correção deixaria o saldo fora do intervalo permitido. Ajuste os resgates ou os pontos antes de importar.",
             "INVALID_BALANCE_AFTER_IMPORT",
@@ -690,8 +783,8 @@ export async function commitImport({
           await tx.$executeRaw(Prisma.sql`
             UPDATE "PointAccount" AS account
             SET
-              "importedPoints" = incoming."importedPoints"::integer,
-              "balancePoints" = incoming."balancePoints"::integer,
+              "importedPoints" = incoming."importedPoints"::double precision,
+              "balancePoints" = incoming."balancePoints"::double precision,
               "version" = account."version" + 1,
               "updatedAt" = NOW()
             FROM (VALUES ${Prisma.join(chunk)}) AS incoming(
@@ -749,7 +842,8 @@ export async function commitImport({
             pointsColumn: parsed.pointsColumn.header,
             rowCount: parsed.rowCount,
             courierCount: parsed.aggregates.length,
-            totalPoints: parsed.totalPoints,
+            totalPoints: scoring.totalPoints,
+            eliteCourierCount: scoring.matchedCouriers,
             warningCount,
           },
         },
@@ -762,7 +856,7 @@ export async function commitImport({
         periodKey: competenceKey,
         rows: parsed.rowCount,
         couriers: parsed.aggregates.length,
-        totalPoints: parsed.totalPoints,
+        totalPoints: scoring.totalPoints,
         warningCount,
       };
     },

@@ -223,11 +223,11 @@ model PointAccount {
   courier          Courier            @relation(fields: [courierId], references: [id], onDelete: Cascade)
   periodId         String
   period           MonthlyPeriod      @relation(fields: [periodId], references: [id], onDelete: Cascade)
-  importedPoints   Int                @default(0)
-  adjustmentPoints Int                @default(0)
-  redeemedPoints   Int                @default(0)
-  expiredPoints    Int                @default(0)
-  balancePoints    Int                @default(0)
+  importedPoints   Float              @default(0)
+  adjustmentPoints Float              @default(0)
+  redeemedPoints   Float              @default(0)
+  expiredPoints    Float              @default(0)
+  balancePoints    Float              @default(0)
   version          Int                @default(0)
   entries          PointLedgerEntry[]
   createdAt        DateTime           @default(now())
@@ -242,8 +242,8 @@ model PointLedgerEntry {
   accountId      String
   account        PointAccount   @relation(fields: [accountId], references: [id], onDelete: Cascade)
   type           PointEntryType
-  amount         Int
-  balanceAfter   Int
+  amount         Float
+  balanceAfter   Float
   description    String
   referenceType  String?
   referenceId    String?
@@ -273,7 +273,7 @@ model ImportBatch {
   competenceKey     String
   rowCount          Int                     @default(0)
   courierCount      Int                     @default(0)
-  totalPoints       Int                     @default(0)
+  totalPoints       Float                   @default(0)
   warningCount      Int                     @default(0)
   warnings          Json?
   errorMessage      String?
@@ -301,10 +301,10 @@ model ImportCourierSnapshot {
   sourceName        String
   normalizedName    String
   sourceRowCount    Int
-  points            Int
+  points            Float
   dailyPoints       Json?
-  previousPoints    Int
-  deltaPoints       Int
+  previousPoints    Float
+  deltaPoints       Float
   warnings          Json?
   createdAt         DateTime    @default(now())
 
