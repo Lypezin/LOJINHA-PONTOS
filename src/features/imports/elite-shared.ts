@@ -16,6 +16,11 @@ export function normalizeEliteCourierIds(value: unknown): string[] {
   return [...unique].sort();
 }
 
+export function eliteCourierIdsFromSetting(value: unknown): string[] {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return [];
+  return normalizeEliteCourierIds((value as Record<string, unknown>).ids);
+}
+
 export function parseEliteCourierIds(text: string) {
   const tokens = text.trim() ? text.trim().split(/[\s,;]+/u) : [];
   const ids = new Set<string>();

@@ -19,19 +19,6 @@ function responseError(data: unknown) {
   return "Não foi possível salvar os IDs Elite.";
 }
 
-type EliteRecalculation = {
-  periodKey: string;
-  batchesUpdated: number;
-  snapshotsUpdated: number;
-  couriersUpdated: number;
-  bonusPoints: number;
-};
-
-type EliteSaveResponse = {
-  setting?: unknown;
-  eliteRecalculation?: EliteRecalculation | null;
-};
-
 export function EliteCourierIdsManager({ initialIds }: { initialIds: string[] }) {
   const router = useRouter();
   const [text, setText] = useState(initialIds.join("\n"));
@@ -52,21 +39,14 @@ export function EliteCourierIdsManager({ initialIds }: { initialIds: string[] })
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ key: "points.eliteCourierIds", value: { ids } }),
       });
-      const data = await response.json().catch(() => null) as EliteSaveResponse | null;
+      const data = await response.json().catch(() => null) as { setting?: unknown } | null;
       if (!response.ok || !data?.setting) throw new Error(responseError(data));
       setText(ids.join("\n"));
       setSavedCount(ids.length);
       if (!ids.length) {
-        setNotice("Lista Elite limpa. As próximas importações usarão a pontuação normal; bônus já creditados permanecem.");
-      } else if (data?.eliteRecalculation?.bonusPoints) {
-        const result = data.eliteRecalculation;
-        setNotice(
-          ids.length.toLocaleString("pt-BR") + " IDs Elite salvos. Bônus aplicado a " +
-          result.couriersUpdated.toLocaleString("pt-BR") + " entregadores: +" +
-          result.bonusPoints.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " pts.",
-        );
+        setNotice("Lista Elite limpa. As próximas importações usarão a pontuação normal; pontos já creditados permanecem.");
       } else {
-        setNotice(ids.length.toLocaleString("pt-BR") + " IDs Elite salvos. Nenhuma importação anterior deste ciclo precisava de ajuste.");
+        setNotice(ids.length.toLocaleString("pt-BR") + " IDs Elite salvos para as próximas importações.");
       }
       router.refresh();
     } catch (caught) {
@@ -142,7 +122,7 @@ export function EliteCourierIdsManager({ initialIds }: { initialIds: string[] })
       </div>
       {parsed.invalid.length ? <p className="mt-2 text-sm font-semibold text-red-700" role="alert">{parsed.invalid.length} item(ns) inválido(s). Use somente UUIDs dos entregadores.</p> : null}
       {parsed.exceedsLimit ? <p className="mt-2 text-sm font-semibold text-red-700" role="alert">O limite é de 20.000 IDs por lista.</p> : null}
-      {savedCount > 0 ? <p className="mt-2 text-xs text-slate-500">Ao salvar, o sistema aplica automaticamente o bônus às importações anteriores do ciclo aberto e evita créditos duplicados.</p> : null}
+      {savedCount > 0 ? <p className="mt-2 text-xs text-slate-500">Os IDs salvos valem para as próximas importações. Arquivos já importados não são recalculados ao trocar a lista.</p> : null}
       {error ? <p className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-800" role="alert">{error}</p> : null}
       {notice ? <p className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold text-emerald-800" role="status">{notice}</p> : null}
     </section>

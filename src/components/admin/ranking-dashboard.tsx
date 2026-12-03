@@ -4,11 +4,13 @@ import { useState } from "react";
 import { Award, Coins, Crown, ShoppingBag, Sparkles, Trophy, Search, Download, X } from "lucide-react";
 import { formatPoints, initials } from "@/lib/format";
 import { formatCnpj } from "@/lib/presentation";
+import { EliteStatusBadge } from "@/components/ui/elite-badge";
 import { StatCard } from "@/components/ui/stat-card";
 
 export type RankingEntry = {
   courierId: string;
   courierName: string;
+  isElite: boolean;
   cnpj: string | null;
   plaza: string | null;
   value: number;
@@ -250,6 +252,7 @@ export function RankingDashboard({ topEarners, topSpenders, topBalances, stats }
                     <h3 className="mt-4 text-center text-base font-extrabold text-[var(--brand-navy)] truncate max-w-full">
                       {entry.courierName}
                     </h3>
+                    <div className="mt-2"><EliteStatusBadge isElite={entry.isElite} /></div>
                     <p className="mt-1 text-xs text-slate-600 tabular-nums">
                       {entry.cnpj ? formatCnpj(entry.cnpj) : "CNPJ não cadastrado"}
                     </p>
@@ -331,11 +334,12 @@ export function RankingDashboard({ topEarners, topSpenders, topBalances, stats }
                             </span>
                           </td>
                           <td className="px-5 py-4 font-bold text-[var(--brand-navy)]">
-                            <div className="flex items-center gap-3">
+                            <div className="flex min-w-0 items-center gap-3">
                               <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[10px] font-extrabold text-slate-600">
                                 {initials(entry.courierName)}
                               </span>
-                              <span className="truncate max-w-[200px] sm:max-w-xs">{entry.courierName}</span>
+                              <span className="max-w-[200px] truncate sm:max-w-xs">{entry.courierName}</span>
+                              <EliteStatusBadge isElite={entry.isElite} />
                             </div>
                           </td>
                           <td className="px-5 py-4 tabular-nums text-slate-600">

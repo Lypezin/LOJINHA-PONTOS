@@ -5,6 +5,7 @@ import { UserPlus } from "lucide-react";
 import { CourierManager, type AdminCourier } from "@/components/admin/courier-manager";
 import { PageHeader } from "@/components/ui/page-header";
 import { buttonStyles } from "@/components/ui/button";
+import { ELITE_SETTING_KEY, eliteCourierIdsFromSetting } from "@/features/imports/elite-shared";
 import { ensureCurrentPeriod } from "@/features/points/period";
 import { requirePageAdmin } from "@/lib/auth/session";
 import { db } from "@/lib/db";
@@ -36,7 +37,12 @@ export default async function AdminCouriersPage({ searchParams }: { searchParams
       : {}),
   };
 
-  const [period, total] = await Promise.all([ensureCurrentPeriod(), db.courier.count({ where })]);
+  const [period, total, eliteSetting] = await Promise.all([
+    ensureCurrentPeriod(),
+    db.courier.count({ where }),
+    db.systemSetting.findUnique({ where: { key: ELITE_SETTING_KEY }, select: { value: true } }),
+  ]);
+  const eliteIds = new Set(eliteCourierIdsFromSetting(eliteSetting?.value));
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const page = Number.isInteger(requestedPage) ? Math.min(Math.max(requestedPage, 1), pageCount) : 1;
   const couriers = await db.courier.findMany({
@@ -46,6 +52,7 @@ export default async function AdminCouriersPage({ searchParams }: { searchParams
     take: PAGE_SIZE,
     select: {
       id: true,
+      externalCourierId: true,
       name: true,
       cnpj: true,
       plaza: true,
@@ -61,6 +68,7 @@ export default async function AdminCouriersPage({ searchParams }: { searchParams
   });
   const data: AdminCourier[] = couriers.map((courier) => ({
     id: courier.id,
+    isElite: Boolean(courier.externalCourierId && eliteIds.has(courier.externalCourierId.toLowerCase())),
     name: courier.name,
     cnpj: courier.cnpj,
     plaza: courier.plaza,

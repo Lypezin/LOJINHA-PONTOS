@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { Button, buttonStyles } from "@/components/ui/button";
+import { EliteStatusBadge } from "@/components/ui/elite-badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { formatDate, formatPoints } from "@/lib/format";
@@ -17,6 +18,7 @@ type MatchStatus = keyof typeof matchLabels;
 
 export type AdminCourier = {
   id: string;
+  isElite: boolean;
   name: string;
   cnpj: string | null;
   plaza: string | null;
@@ -183,7 +185,10 @@ export function CourierManager({ couriers, total, page, query, status }: { couri
                     <h2 className="line-clamp-2 text-balance text-lg font-extrabold text-[var(--brand-navy)]">{courier.name}</h2>
                     <p className="mt-1 truncate text-sm text-slate-600">{courier.email || "Ainda sem conta de acesso"}</p>
                   </div>
-                  <StatusBadge tone={courierTone(courier.status)}>{courierLabel(courier.status)}</StatusBadge>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <EliteStatusBadge isElite={courier.isElite} />
+                    <StatusBadge tone={courierTone(courier.status)}>{courierLabel(courier.status)}</StatusBadge>
+                  </div>
                 </div>
                 <dl className="mt-5 grid gap-3 rounded-2xl bg-slate-50 p-4 text-sm sm:grid-cols-3">
                   <div>

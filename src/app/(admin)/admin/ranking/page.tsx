@@ -1,5 +1,6 @@
 import { RankingDashboard, type RankingEntry } from "@/components/admin/ranking-dashboard";
 import { PageHeader } from "@/components/ui/page-header";
+import { ELITE_SETTING_KEY, eliteCourierIdsFromSetting } from "@/features/imports/elite-shared";
 import { ensureCurrentPeriod } from "@/features/points/period";
 import { requirePageAdmin } from "@/lib/auth/session";
 import { db } from "@/lib/db";
@@ -9,7 +10,11 @@ export const metadata = { title: "Ranking de Entregadores" };
 
 export default async function AdminRankingPage() {
   await requirePageAdmin();
-  const period = await ensureCurrentPeriod();
+  const [period, eliteSetting] = await Promise.all([
+    ensureCurrentPeriod(),
+    db.systemSetting.findUnique({ where: { key: ELITE_SETTING_KEY }, select: { value: true } }),
+  ]);
+  const eliteIds = new Set(eliteCourierIdsFromSetting(eliteSetting?.value));
 
   // Consolida saldos elegíveis do ciclo para não duplicar entregadores no ranking.
   const accounts = await db.pointAccount.findMany({
@@ -21,6 +26,7 @@ export default async function AdminRankingPage() {
       balancePoints: true,
       courier: {
         select: {
+          externalCourierId: true,
           name: true,
           cnpj: true,
           plaza: true,
@@ -69,6 +75,7 @@ export default async function AdminRankingPage() {
     const entry = {
       courierId: account.courierId,
       courierName: account.courier.name,
+      isElite: Boolean(account.courier.externalCourierId && eliteIds.has(account.courier.externalCourierId.toLowerCase())),
       cnpj: account.courier.cnpj,
       plaza: account.courier.plaza,
     };

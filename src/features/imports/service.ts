@@ -15,7 +15,7 @@ import type {
   ParsedImportWorkbook,
 } from "@/features/imports/types";
 import { MAX_DATABASE_INT } from "@/features/imports/normalization";
-import { ELITE_SETTING_KEY, normalizeEliteCourierIds } from "@/features/imports/elite-shared";
+import { ELITE_SETTING_KEY, eliteCourierIdsFromSetting } from "@/features/imports/elite-shared";
 import { getCnpjMatchCounts } from "@/features/imports/workbook";
 import { ensureCurrentPeriod } from "@/features/points/period";
 import { pointsCycleDefinitionForDate } from "@/features/points/cycle";
@@ -78,11 +78,6 @@ function importDates(parsed: ParsedImportWorkbook) {
   return [...new Set(parsed.aggregates.flatMap((item) => item.dailyPoints.map((day) => day.date)))].sort();
 }
 
-function eliteIdsFromSetting(value: unknown) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return [];
-  return normalizeEliteCourierIds((value as Record<string, unknown>).ids);
-}
-
 function importPreviewHash(parsed: ParsedImportWorkbook, eliteIds: string[]) {
   return createHash("sha256")
     .update(JSON.stringify([
@@ -124,18 +119,7 @@ async function loadEliteIds(client: typeof db | Prisma.TransactionClient) {
     where: { key: ELITE_SETTING_KEY },
     select: { value: true },
   });
-  return eliteIdsFromSetting(setting?.value);
-}
-
-function scaleDailyPoints(value: unknown, multiplier: number) {
-  if (!Array.isArray(value)) return [];
-  return value.map((item) => {
-    if (!item || typeof item !== "object" || Array.isArray(item)) return item;
-    const daily = item as Record<string, unknown>;
-    return typeof daily.points === "number"
-      ? { ...daily, points: daily.points * multiplier }
-      : item;
-  });
+  return eliteCourierIdsFromSetting(setting?.value);
 }
 
 async function dateConflicts(client: Prisma.TransactionClient, parsed: ParsedImportWorkbook, now: Date) {
@@ -433,7 +417,7 @@ export async function commitImport({
         SELECT "value" FROM "SystemSetting"
         WHERE "key" = ${ELITE_SETTING_KEY}
       `);
-      const eliteIds = eliteIdsFromSetting(eliteSettings[0]?.value);
+      const eliteIds = eliteCourierIdsFromSetting(eliteSettings[0]?.value);
       if (expectedPreviewHash && expectedPreviewHash !== importPreviewHash(parsed, eliteIds)) {
         throw new DomainError(
           "A lista Elite mudou desde a prévia. Gere uma nova prévia.",
@@ -885,299 +869,4 @@ export async function commitImport({
       timeout: 120_000,
     },
   );
-}
-
-export interface ApplyEliteToExistingImportsResult {
-  periodKey: string;
-  batchesUpdated: number;
-  snapshotsUpdated: number;
-  couriersUpdated: number;
-  bonusPoints: number;
-}
-
-async function applyEliteToExistingImportsInTransaction(
-  tx: Prisma.TransactionClient,
-  adminUserId: string,
-  period: { id: string; key: string },
-  now: Date,
-  locksAlreadyHeld = false,
-): Promise<ApplyEliteToExistingImportsResult> {
-    if (!locksAlreadyHeld) {
-      await tx.$queryRaw(Prisma.sql`
-        SELECT pg_advisory_xact_lock(hashtext(${`lojinha-import:${period.key}`}))::text
-      `);
-      await tx.$queryRaw(Prisma.sql`
-        SELECT pg_advisory_xact_lock(hashtext(${`lojinha-setting:${ELITE_SETTING_KEY}`}))::text
-      `);
-    }
-
-    const activePeriod = await tx.monthlyPeriod.findUnique({
-      where: { id: period.id },
-      select: { key: true, status: true, startsAt: true, endsAt: true },
-    });
-    if (
-      !activePeriod ||
-      activePeriod.status !== PeriodStatus.OPEN ||
-      activePeriod.startsAt > now ||
-      activePeriod.endsAt <= now
-    ) {
-      throw new DomainError("O ciclo atual não aceita novos créditos.", "PERIOD_CLOSED", 409);
-    }
-
-    const setting = await tx.systemSetting.findUnique({
-      where: { key: ELITE_SETTING_KEY },
-      select: { value: true, updatedAt: true },
-    });
-    const eliteIds = eliteIdsFromSetting(setting?.value);
-    if (!setting || !eliteIds.length) {
-      throw new DomainError("Cadastre os IDs Elite antes de atualizar as importações.", "ELITE_IDS_REQUIRED", 409);
-    }
-
-    const snapshots = await tx.importCourierSnapshot.findMany({
-      where: {
-        externalCourierId: { in: eliteIds },
-        eliteMultiplier: { lt: 1.5 },
-        batch: {
-          periodId: period.id,
-          createdAt: { lt: setting.updatedAt },
-          status: { in: [ImportStatus.COMPLETED, ImportStatus.COMPLETED_WITH_WARNINGS] },
-        },
-      },
-      select: {
-        id: true,
-        batchId: true,
-        courierId: true,
-        points: true,
-        sourcePoints: true,
-        dailyPoints: true,
-        sourceDailyPoints: true,
-      },
-    });
-
-    if (!snapshots.length) {
-      return {
-        periodKey: activePeriod.key,
-        batchesUpdated: 0,
-        snapshotsUpdated: 0,
-        couriersUpdated: 0,
-        bonusPoints: 0,
-      };
-    }
-
-    const snapshotUpdates = snapshots.map((snapshot) => {
-      const points = snapshot.sourcePoints * 1.5;
-      return {
-        id: snapshot.id,
-        batchId: snapshot.batchId,
-        courierId: snapshot.courierId,
-        currentPoints: snapshot.points,
-        points,
-        bonusPoints: points - snapshot.points,
-        dailyPoints: scaleDailyPoints(snapshot.sourceDailyPoints ?? snapshot.dailyPoints, 1.5),
-      };
-    });
-    if (snapshotUpdates.some((snapshot) =>
-      !Number.isSafeInteger(snapshot.points * 2) ||
-      snapshot.points < snapshot.currentPoints ||
-      snapshot.points > MAX_DATABASE_INT
-    )) {
-      throw new DomainError("A pontuação Elite excede o limite seguro.", "UNSAFE_ELITE_POINTS_TOTAL", 422);
-    }
-
-    const bonusByCourier = new Map<string, number>();
-    const bonusByBatch = new Map<string, number>();
-    for (const snapshot of snapshotUpdates) {
-      if (snapshot.bonusPoints <= 0) continue;
-      bonusByCourier.set(snapshot.courierId, (bonusByCourier.get(snapshot.courierId) ?? 0) + snapshot.bonusPoints);
-      bonusByBatch.set(snapshot.batchId, (bonusByBatch.get(snapshot.batchId) ?? 0) + snapshot.bonusPoints);
-    }
-    const totalBonus = [...bonusByCourier.values()].reduce((sum, value) => sum + value, 0);
-    if (!Number.isSafeInteger(totalBonus * 2) || totalBonus > MAX_DATABASE_INT) {
-      throw new DomainError("O total do bônus Elite excede o limite seguro.", "UNSAFE_ELITE_POINTS_TOTAL", 422);
-    }
-
-    const courierIds = [...bonusByCourier.keys()].sort();
-    const accounts = courierIds.length
-      ? await tx.$queryRaw<Array<{ id: string; courierId: string; importedPoints: number; balancePoints: number }>>(Prisma.sql`
-          SELECT "id", "courierId", "importedPoints", "balancePoints"
-          FROM "PointAccount"
-          WHERE "periodId" = ${period.id}
-            AND "courierId" IN (${Prisma.join(courierIds)})
-          ORDER BY "courierId"
-          FOR UPDATE
-        `)
-      : [];
-    const accountByCourier = new Map(accounts.map((account) => [account.courierId, account]));
-    if (accountByCourier.size !== courierIds.length) {
-      throw new DomainError("Não foi possível localizar todas as contas de pontos do ciclo.", "POINT_ACCOUNT_CONFLICT", 409);
-    }
-
-    const accountUpdates = accounts.map((account) => {
-      const bonus = bonusByCourier.get(account.courierId) ?? 0;
-      return {
-        id: account.id,
-        courierId: account.courierId,
-        importedPoints: account.importedPoints + bonus,
-        balancePoints: account.balancePoints + bonus,
-      };
-    });
-    if (accountUpdates.some((account) =>
-      account.importedPoints > MAX_DATABASE_INT ||
-      account.balancePoints > MAX_DATABASE_INT ||
-      !Number.isSafeInteger(account.importedPoints * 2) ||
-      !Number.isSafeInteger(account.balancePoints * 2)
-    )) {
-      throw new DomainError("O bônus deixaria um saldo fora do intervalo permitido.", "INVALID_BALANCE_AFTER_IMPORT", 409);
-    }
-
-    const chunkSize = 500;
-    for (let start = 0; start < snapshotUpdates.length; start += chunkSize) {
-      const values = snapshotUpdates.slice(start, start + chunkSize).map((snapshot) =>
-        Prisma.sql`(
-          ${snapshot.id},
-          ${snapshot.points},
-          ${snapshot.points},
-          1.5,
-          ${JSON.stringify(snapshot.dailyPoints)}
-        )`,
-      );
-      await tx.$executeRaw(Prisma.sql`
-        UPDATE "ImportCourierSnapshot" AS snapshot
-        SET
-          "points" = incoming."points"::double precision,
-          "deltaPoints" = incoming."deltaPoints"::double precision,
-          "eliteMultiplier" = incoming."eliteMultiplier"::double precision,
-          "dailyPoints" = incoming."dailyPoints"::jsonb
-        FROM (VALUES ${Prisma.join(values)}) AS incoming(
-          "id", "points", "deltaPoints", "eliteMultiplier", "dailyPoints"
-        )
-        WHERE snapshot."id" = incoming."id"::text
-      `);
-    }
-
-    const batchDeltas = [...bonusByBatch.entries()];
-    for (let start = 0; start < batchDeltas.length; start += chunkSize) {
-      const values = batchDeltas.slice(start, start + chunkSize).map(([batchId, bonus]) =>
-        Prisma.sql`(${batchId}, ${bonus})`,
-      );
-      await tx.$executeRaw(Prisma.sql`
-        UPDATE "ImportBatch" AS batch
-        SET "totalPoints" = batch."totalPoints" + incoming."bonusPoints"::double precision
-        FROM (VALUES ${Prisma.join(values)}) AS incoming("id", "bonusPoints")
-        WHERE batch."id" = incoming."id"::text
-      `);
-    }
-
-    if (accountUpdates.length) {
-      for (let start = 0; start < accountUpdates.length; start += chunkSize) {
-        const values = accountUpdates.slice(start, start + chunkSize).map((account) =>
-          Prisma.sql`(${account.id}, ${account.importedPoints}, ${account.balancePoints})`,
-        );
-        await tx.$executeRaw(Prisma.sql`
-          UPDATE "PointAccount" AS account
-          SET
-            "importedPoints" = incoming."importedPoints"::double precision,
-            "balancePoints" = incoming."balancePoints"::double precision,
-            "version" = account."version" + 1,
-            "updatedAt" = NOW()
-          FROM (VALUES ${Prisma.join(values)}) AS incoming(
-            "id", "importedPoints", "balancePoints"
-          )
-          WHERE account."id" = incoming."id"::text
-        `);
-      }
-
-      const ledgerEntries: Prisma.PointLedgerEntryCreateManyInput[] = accountUpdates.map((account) => ({
-        accountId: account.id,
-        type: PointEntryType.ELITE_BONUS,
-        amount: bonusByCourier.get(account.courierId)!,
-        balanceAfter: account.balancePoints,
-        description: "Bônus Elite retroativo das importações do ciclo " + activePeriod.key,
-        referenceType: "ELITE_BONUS",
-        referenceId: period.id,
-        actorUserId: adminUserId,
-      }));
-      await tx.pointLedgerEntry.createMany({ data: ledgerEntries });
-    }
-
-    await tx.auditLog.create({
-      data: {
-        actorUserId: adminUserId,
-        action: "ELITE_IMPORTS_RECALCULATED",
-        entityType: "MonthlyPeriod",
-        entityId: period.id,
-        metadata: {
-          periodKey: activePeriod.key,
-          snapshotsUpdated: snapshotUpdates.length,
-          batchesUpdated: batchDeltas.length,
-          couriersUpdated: accountUpdates.length,
-          bonusPoints: totalBonus,
-        },
-      },
-    });
-
-    return {
-      periodKey: activePeriod.key,
-      batchesUpdated: batchDeltas.length,
-      snapshotsUpdated: snapshotUpdates.length,
-      couriersUpdated: accountUpdates.length,
-      bonusPoints: totalBonus,
-    };
-}
-
-const ELITE_TRANSACTION_OPTIONS = {
-  isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
-  maxWait: 15_000,
-  timeout: 120_000,
-} as const;
-
-export async function applyEliteToExistingImports(adminUserId: string): Promise<ApplyEliteToExistingImportsResult> {
-  const now = new Date();
-  const period = await ensureCurrentPeriod(now);
-
-  return db.$transaction(
-    (tx) => applyEliteToExistingImportsInTransaction(tx, adminUserId, period, now),
-    ELITE_TRANSACTION_OPTIONS,
-  );
-}
-
-export async function saveEliteCourierIdsAndApplyBackfill(adminUserId: string, ids: string[]) {
-  const now = new Date();
-  const period = await ensureCurrentPeriod(now);
-
-  return db.$transaction(async (tx) => {
-    await tx.$queryRaw(Prisma.sql`
-      SELECT pg_advisory_xact_lock(hashtext(${`lojinha-import:${period.key}`}))::text
-    `);
-    await tx.$queryRaw(Prisma.sql`
-      SELECT pg_advisory_xact_lock(hashtext(${`lojinha-setting:${ELITE_SETTING_KEY}`}))::text
-    `);
-
-    const setting = await tx.systemSetting.upsert({
-      where: { key: ELITE_SETTING_KEY },
-      update: { value: { ids }, updatedById: adminUserId },
-      create: { key: ELITE_SETTING_KEY, value: { ids }, updatedById: adminUserId },
-    });
-    await tx.auditLog.create({
-      data: {
-        actorUserId: adminUserId,
-        action: "SETTING_UPDATED",
-        entityType: "SystemSetting",
-        entityId: setting.id,
-        metadata: { key: ELITE_SETTING_KEY },
-      },
-    });
-
-    const eliteRecalculation = ids.length
-      ? await applyEliteToExistingImportsInTransaction(tx, adminUserId, period, now, true)
-      : {
-          periodKey: period.key,
-          batchesUpdated: 0,
-          snapshotsUpdated: 0,
-          couriersUpdated: 0,
-          bonusPoints: 0,
-        };
-
-    return { setting, eliteRecalculation };
-  }, ELITE_TRANSACTION_OPTIONS);
 }
