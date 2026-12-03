@@ -895,17 +895,21 @@ export interface ApplyEliteToExistingImportsResult {
   bonusPoints: number;
 }
 
-export async function applyEliteToExistingImports(adminUserId: string): Promise<ApplyEliteToExistingImportsResult> {
-  const now = new Date();
-  const period = await ensureCurrentPeriod(now);
-
-  return db.$transaction(async (tx) => {
-    await tx.$queryRaw(Prisma.sql`
-      SELECT pg_advisory_xact_lock(hashtext(${`lojinha-import:${period.key}`}))::text
-    `);
-    await tx.$queryRaw(Prisma.sql`
-      SELECT pg_advisory_xact_lock(hashtext(${`lojinha-setting:${ELITE_SETTING_KEY}`}))::text
-    `);
+async function applyEliteToExistingImportsInTransaction(
+  tx: Prisma.TransactionClient,
+  adminUserId: string,
+  period: { id: string; key: string },
+  now: Date,
+  locksAlreadyHeld = false,
+): Promise<ApplyEliteToExistingImportsResult> {
+    if (!locksAlreadyHeld) {
+      await tx.$queryRaw(Prisma.sql`
+        SELECT pg_advisory_xact_lock(hashtext(${`lojinha-import:${period.key}`}))::text
+      `);
+      await tx.$queryRaw(Prisma.sql`
+        SELECT pg_advisory_xact_lock(hashtext(${`lojinha-setting:${ELITE_SETTING_KEY}`}))::text
+      `);
+    }
 
     const activePeriod = await tx.monthlyPeriod.findUnique({
       where: { id: period.id },
@@ -1119,5 +1123,61 @@ export async function applyEliteToExistingImports(adminUserId: string): Promise<
       couriersUpdated: accountUpdates.length,
       bonusPoints: totalBonus,
     };
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted, maxWait: 15_000, timeout: 120_000 });
+}
+
+const ELITE_TRANSACTION_OPTIONS = {
+  isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+  maxWait: 15_000,
+  timeout: 120_000,
+} as const;
+
+export async function applyEliteToExistingImports(adminUserId: string): Promise<ApplyEliteToExistingImportsResult> {
+  const now = new Date();
+  const period = await ensureCurrentPeriod(now);
+
+  return db.$transaction(
+    (tx) => applyEliteToExistingImportsInTransaction(tx, adminUserId, period, now),
+    ELITE_TRANSACTION_OPTIONS,
+  );
+}
+
+export async function saveEliteCourierIdsAndApplyBackfill(adminUserId: string, ids: string[]) {
+  const now = new Date();
+  const period = await ensureCurrentPeriod(now);
+
+  return db.$transaction(async (tx) => {
+    await tx.$queryRaw(Prisma.sql`
+      SELECT pg_advisory_xact_lock(hashtext(${`lojinha-import:${period.key}`}))::text
+    `);
+    await tx.$queryRaw(Prisma.sql`
+      SELECT pg_advisory_xact_lock(hashtext(${`lojinha-setting:${ELITE_SETTING_KEY}`}))::text
+    `);
+
+    const setting = await tx.systemSetting.upsert({
+      where: { key: ELITE_SETTING_KEY },
+      update: { value: { ids }, updatedById: adminUserId },
+      create: { key: ELITE_SETTING_KEY, value: { ids }, updatedById: adminUserId },
+    });
+    await tx.auditLog.create({
+      data: {
+        actorUserId: adminUserId,
+        action: "SETTING_UPDATED",
+        entityType: "SystemSetting",
+        entityId: setting.id,
+        metadata: { key: ELITE_SETTING_KEY },
+      },
+    });
+
+    const eliteRecalculation = ids.length
+      ? await applyEliteToExistingImportsInTransaction(tx, adminUserId, period, now, true)
+      : {
+          periodKey: period.key,
+          batchesUpdated: 0,
+          snapshotsUpdated: 0,
+          couriersUpdated: 0,
+          bonusPoints: 0,
+        };
+
+    return { setting, eliteRecalculation };
+  }, ELITE_TRANSACTION_OPTIONS);
 }
