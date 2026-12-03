@@ -13,6 +13,7 @@
   --foreground: #0f172a;
 
   /* Escala semântica de Z-Index */
+  --z-sidebar: 10;
   --z-header: 20;
   --z-bottom-nav: 30;
   --z-overlay: 40;

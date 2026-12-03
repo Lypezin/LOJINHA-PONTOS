@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Award, Coins, Crown, ShoppingBag, Sparkles, Trophy, Search, Download, HelpCircle, X } from "lucide-react";
+import { useState } from "react";
+import { Award, Coins, Crown, ShoppingBag, Sparkles, Trophy, Search, Download, X } from "lucide-react";
 import { formatPoints, initials } from "@/lib/format";
 import { formatCnpj } from "@/lib/presentation";
 import { StatCard } from "@/components/ui/stat-card";
@@ -32,33 +32,6 @@ export function RankingDashboard({ topEarners, topSpenders, topBalances, stats }
   const [activeTab, setActiveTab] = useState<TabType>("balances");
   const [searchQuery, setSearchQuery] = useState("");
   const [showAll, setShowAll] = useState(false);
-
-
-  // Keyboard navigation shortcuts
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement;
-      if (
-        target.tagName === "INPUT" ||
-        target.tagName === "TEXTAREA" ||
-        target.isContentEditable
-      ) {
-        return;
-      }
-      if (e.altKey && e.key === "1") {
-        setActiveTab("balances");
-        setSearchQuery("");
-      } else if (e.altKey && e.key === "2") {
-        setActiveTab("earners");
-        setSearchQuery("");
-      } else if (e.altKey && e.key === "3") {
-        setActiveTab("spenders");
-        setSearchQuery("");
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
 
   const exportToCsv = () => {
     const headers = ["Posição", "Entregador", "CNPJ", "Praça", valueLabel];
@@ -126,52 +99,30 @@ export function RankingDashboard({ topEarners, topSpenders, topBalances, stats }
   ].filter(Boolean);
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-300">
-      {/* Resumo Estatístico do Período */}
+    <div className="space-y-8">
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Estatísticas do Período">
         <StatCard
           label="Total Distribuído"
           value={`${formatPoints(stats.totalDistributed)} pts`}
-          helper="Total de créditos importados no ciclo vigente"
           icon={Sparkles}
         />
         <StatCard
           label="Total Resgatado"
           value={`${formatPoints(stats.totalRedeemed)} pts`}
-          helper="Pontos convertidos em prêmios"
           icon={ShoppingBag}
         />
         <StatCard
           label="Saldo Médio"
           value={`${formatPoints(Math.round(stats.averageBalance))} pts`}
-          helper="Média de pontos por entregador"
           icon={Coins}
         />
         <StatCard
           label="Contas Ativas"
           value={formatPoints(stats.activeAccounts)}
-          helper="Entregadores movimentando pontos"
           icon={Trophy}
         />
       </section>
 
-      {/* Guia Rápido de Métricas para Jordan (First-Timer) */}
-      <div className="rounded-2xl border border-blue-100 bg-blue-50/30 p-4 text-sm text-blue-900/90 flex items-start gap-3">
-        <HelpCircle className="mt-0.5 size-5 shrink-0 text-[var(--brand-blue)]" aria-hidden="true" />
-        <div className="space-y-1">
-          <p className="font-extrabold text-[var(--brand-navy)]">Guia de Métricas do Ranking:</p>
-          <p className="text-xs text-slate-600 font-medium">
-            Entenda o que cada indicador representa. Dica: você pode usar as teclas <kbd className="bg-white border border-slate-200 px-1.5 py-0.5 rounded text-[10px] shadow-sm font-mono">1</kbd>, <kbd className="bg-white border border-slate-200 px-1.5 py-0.5 rounded text-[10px] shadow-sm font-mono">2</kbd> ou <kbd className="bg-white border border-slate-200 px-1.5 py-0.5 rounded text-[10px] shadow-sm font-mono">3</kbd> no seu teclado para alternar entre as abas.
-          </p>
-          <ul className="list-disc list-inside space-y-1 text-xs text-slate-600 font-medium pt-1">
-            <li><strong className="text-[var(--brand-navy)]">Saldo Atual:</strong> Pontos disponíveis na carteira do entregador hoje (pode ser usado para resgates).</li>
-            <li><strong className="text-[var(--brand-navy)]">Maior Acúmulo:</strong> Total de pontos creditados de planilhas importadas ao longo do ciclo.</li>
-            <li><strong className="text-[var(--brand-navy)]">Maior Gasto:</strong> Total acumulado de pontos trocados por brindes na Lojinha.</li>
-          </ul>
-        </div>
-      </div>
-
-      {/* Controle de Abas e Pesquisa */}
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between border-b border-slate-200 pb-5">
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="Categorias do ranking">
           <button
@@ -215,7 +166,6 @@ export function RankingDashboard({ topEarners, topSpenders, topBalances, stats }
           </button>
         </div>
 
-        {/* Busca e Exportação */}
         <div className="flex w-full items-center gap-2 md:max-w-md">
           <div className="relative flex-1">
             <Search className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />

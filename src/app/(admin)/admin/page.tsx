@@ -95,7 +95,6 @@ export default async function AdminDashboardPage() {
       <PageHeader
         eyebrow={periodLabel(period)}
         title="Visão geral da lojinha"
-        description="Acompanhe pontos, pedidos, estoque e pendências durante o ciclo atual."
         action={
           <Link href="/admin/importacoes" className={buttonStyles()}>
             <FileSpreadsheet className="size-4" aria-hidden="true" />
@@ -131,55 +130,23 @@ export default async function AdminDashboardPage() {
         />
       </section>
 
-      <section className="grid gap-4 lg:grid-cols-3" aria-label="Atalhos operacionais">
-        <Link
-          href="/admin/resgates"
-          className="group rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-[border-color,box-shadow] hover:border-slate-300 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
-        >
-          <div className="flex items-start justify-between gap-4">
-            <span className="flex size-10 items-center justify-center rounded-xl bg-blue-50 text-[var(--brand-blue)]">
-              <ShoppingBag className="size-5" aria-hidden="true" />
-            </span>
-            <ArrowRight className="size-4 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--brand-blue)]" aria-hidden="true" />
-          </div>
-          <h2 className="font-display mt-3.5 text-base font-bold text-[var(--brand-navy)]">Fila de resgates</h2>
-          <p className="mt-1 text-xs leading-relaxed text-slate-500">
-            {pendingRedemptions ? `${pendingRedemptions} pedido(s) aguardam andamento.` : "Nenhum pedido pendente agora."}
-          </p>
+      <nav className="flex flex-wrap items-center gap-x-7 gap-y-2 border-y border-slate-200 py-2" aria-label="Acessos rápidos">
+        <Link href="/admin/resgates" className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-[var(--brand-navy)] transition-colors hover:bg-white hover:text-[var(--brand-blue)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40">
+          <ShoppingBag className="size-4 text-slate-500" aria-hidden="true" />
+          Resgates
+          <span className="font-normal text-slate-500">{pendingRedemptions} pendentes</span>
         </Link>
-
-        <Link
-          href="/admin/conciliacao"
-          className="group rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-[border-color,box-shadow] hover:border-slate-300 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
-        >
-          <div className="flex items-start justify-between gap-4">
-            <span className="flex size-10 items-center justify-center rounded-xl bg-blue-50 text-[var(--brand-blue)]">
-              <UserRoundSearch className="size-5" aria-hidden="true" />
-            </span>
-            <ArrowRight className="size-4 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--brand-blue)]" aria-hidden="true" />
-          </div>
-          <h2 className="font-display mt-3.5 text-base font-bold text-[var(--brand-navy)]">Conciliação de CNPJ</h2>
-          <p className="mt-1 text-xs leading-relaxed text-slate-500">
-            {unresolvedMatches ? `${unresolvedMatches} nome(s) precisam de revisão manual.` : "Todos os nomes estão conciliados."}
-          </p>
+        <Link href="/admin/conciliacao" className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-[var(--brand-navy)] transition-colors hover:bg-white hover:text-[var(--brand-blue)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40">
+          <UserRoundSearch className="size-4 text-slate-500" aria-hidden="true" />
+          Conciliação
+          <span className="font-normal text-slate-500">{unresolvedMatches} para revisar</span>
         </Link>
-
-        <Link
-          href="/admin/produtos"
-          className="group rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-[border-color,box-shadow] hover:border-slate-300 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
-        >
-          <div className="flex items-start justify-between gap-4">
-            <span className="flex size-10 items-center justify-center rounded-xl bg-blue-50 text-[var(--brand-blue)]">
-              <Boxes className="size-5" aria-hidden="true" />
-            </span>
-            <ArrowRight className="size-4 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--brand-blue)]" aria-hidden="true" />
-          </div>
-          <h2 className="font-display mt-3.5 text-base font-bold text-[var(--brand-navy)]">Estoque dos produtos</h2>
-          <p className="mt-1 text-xs leading-relaxed text-slate-500">
-            {lowStock.length ? `${lowStock.length} item(ns) estão com 5 unidades ou menos.` : "Todos os itens ativos têm estoque regular."}
-          </p>
+        <Link href="/admin/produtos" className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-[var(--brand-navy)] transition-colors hover:bg-white hover:text-[var(--brand-blue)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40">
+          <Boxes className="size-4 text-slate-500" aria-hidden="true" />
+          Produtos
+          <span className="font-normal text-slate-500">{lowStock.length} com estoque baixo</span>
         </Link>
-      </section>
+      </nav>
 
       <div className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
         <section aria-labelledby="recent-title">
@@ -245,7 +212,7 @@ export default async function AdminDashboardPage() {
               <div className="mt-3.5">
                 <p className="truncate text-sm font-semibold text-[var(--brand-navy)]">{latestImport.filename}</p>
                 <p className="mt-0.5 text-xs tabular-nums text-slate-500">{formatDateTime(latestImport.createdAt)}</p>
-                <dl className="mt-3.5 grid grid-cols-2 gap-3 rounded-xl border border-slate-200/70 bg-slate-50/70 p-3.5">
+                <dl className="mt-3.5 grid grid-cols-2 gap-4 border-t border-slate-200/70 pt-3.5">
                   <div>
                     <dt className="text-[11px] font-medium text-slate-500">Entregadores</dt>
                     <dd className="mt-0.5 font-bold tabular-nums text-[var(--brand-navy)]">

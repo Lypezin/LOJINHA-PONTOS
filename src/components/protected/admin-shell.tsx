@@ -62,7 +62,7 @@ function AdminNav({ pathname, closeOnNavigate = false }: { pathname: string; clo
     <nav className="space-y-5" aria-label="Navegação administrativa">
       {navGroups.map((group) => (
         <div key={group.label}>
-          <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+          <p className="mb-2 px-3 text-xs font-semibold text-slate-600">
             {group.label}
           </p>
           <div className="space-y-0.5">
@@ -74,7 +74,7 @@ function AdminNav({ pathname, closeOnNavigate = false }: { pathname: string; clo
                   href={href}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "flex min-h-10 items-center gap-3 rounded-xl px-3 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40",
+                    "flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40",
                     active
                       ? "bg-blue-50/80 font-semibold text-[var(--brand-blue)]"
                       : "font-medium text-slate-600 hover:bg-slate-100/80 hover:text-[var(--brand-navy)]",
@@ -111,11 +111,11 @@ export function AdminShell({
 
   return (
     <div className="min-h-dvh bg-[var(--background)] lg:flex">
-      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 border-r border-slate-200/80 bg-white p-4 lg:flex lg:flex-col">
+      <aside className="fixed inset-y-0 left-0 z-[var(--z-sidebar)] hidden h-dvh w-64 border-r border-slate-200/80 bg-white p-4 lg:flex lg:flex-col">
         <div className="px-1 pt-1">
           <AppMark href="/admin" />
         </div>
-        <div className="mt-6 flex-1 overflow-y-auto pr-1">
+        <div className="mt-6 min-h-0 flex-1 overflow-y-auto pr-1">
           <AdminNav pathname={pathname} />
         </div>
         <div className="mt-4 border-t border-slate-200/80 pt-4">
@@ -147,8 +147,8 @@ export function AdminShell({
         </div>
       </aside>
 
-      <div className="min-w-0 flex-1">
-        <header className="sticky top-0 z-[var(--z-header)] flex h-16 items-center justify-between border-b border-slate-200/80 bg-white/90 px-4 backdrop-blur-md sm:px-6 lg:hidden">
+      <div className="min-w-0 flex-1 lg:pl-64">
+        <header className="sticky top-0 z-[var(--z-header)] flex h-16 items-center justify-between border-b border-slate-200/80 bg-white px-4 sm:px-6 lg:hidden">
           <AppMark href="/admin" />
           <Dialog.Root>
             <Dialog.Trigger asChild>

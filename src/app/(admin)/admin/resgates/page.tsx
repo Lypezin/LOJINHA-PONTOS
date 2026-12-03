@@ -74,7 +74,7 @@ export default async function AdminRedemptionsPage({
 
   return (
     <div className="space-y-8">
-      <PageHeader eyebrow="Operação" title="Resgates" description="Acompanhe o pedido do recebimento à entrega. Cancelamentos devolvem estoque e, quando permitido, os pontos do entregador." />
+      <PageHeader eyebrow="Operação" title="Resgates" description="Cancelamentos devolvem o estoque e, se o ciclo estiver aberto, os pontos." />
       <RedemptionManager redemptions={data} page={page} total={total} query={query} status={statusParam ?? "ALL"} />
     </div>
   );

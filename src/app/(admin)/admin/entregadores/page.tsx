@@ -78,7 +78,7 @@ export default async function AdminCouriersPage({ searchParams }: { searchParams
       <PageHeader
         eyebrow={periodLabel(period)}
         title="Entregadores"
-        description="Consulte o saldo atual, corrija dados cadastrais e registre ajustes de pontos com motivo e saldo antes/depois."
+        description="Cadastros, saldos e ajustes de pontos."
         action={<Link href="/admin/entregadores/primeiros-acessos" className={buttonStyles({ variant: "secondary" })}><UserPlus className="size-4" aria-hidden="true" />Histórico de primeiros acessos</Link>}
       />
       <CourierManager couriers={data} total={total} page={page} query={query} status={status} />

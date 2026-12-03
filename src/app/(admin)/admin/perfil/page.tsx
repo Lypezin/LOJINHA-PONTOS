@@ -13,7 +13,7 @@ export default async function AdminProfilePage() {
       <PageHeader
         eyebrow="Sua conta administrativa"
         title="Meu perfil"
-        description="Personalize sua identificação e mantenha o e-mail de acesso atualizado."
+        description="Nome e e-mail de acesso."
       />
       <ProfileEditor
         legalName={displayName}

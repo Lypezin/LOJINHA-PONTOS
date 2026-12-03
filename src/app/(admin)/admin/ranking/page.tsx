@@ -99,11 +99,10 @@ export default async function AdminRankingPage() {
   };
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-300">
+    <div className="space-y-8">
       <PageHeader
         eyebrow={periodLabel(period)}
         title="Ranking de Entregadores"
-        description="Acompanhe os destaques do ciclo atual: quem acumulou mais pontos, realizou mais resgates e mantém os maiores saldos."
       />
       <RankingDashboard
         topEarners={topEarners}

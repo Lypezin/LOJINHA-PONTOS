@@ -84,7 +84,7 @@ export default async function FirstAccessHistoryPage({
       <PageHeader
         eyebrow="Base de entregadores"
         title="Histórico de primeiros acessos"
-        description="Acompanhe os entregadores cujo cadastro foi criado automaticamente quando entraram pela primeira vez pelo aplicativo EntreGô."
+        description="Cadastros criados no primeiro acesso pelo EntreGô."
         action={
           <Link href="/admin/entregadores" className={buttonStyles({ variant: "secondary" })}>
             <ArrowLeft className="size-4" aria-hidden="true" />

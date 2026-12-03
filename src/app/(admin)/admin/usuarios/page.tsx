@@ -23,7 +23,7 @@ export default async function AdminUsersPage() {
 
   return (
     <div className="space-y-8">
-      <PageHeader eyebrow="Segurança e acessos" title="Controle de usuários" description="Crie acessos administrativos individuais, acompanhe o status e bloqueie imediatamente contas que não devem mais entrar." />
+      <PageHeader eyebrow="Segurança e acessos" title="Controle de usuários" />
       <UserManager
         currentUserId={currentAdmin.id}
         initialUsers={users.map((user) => ({ ...user, createdAtLabel: formatDate(user.createdAt) }))}

@@ -1,4 +1,4 @@
-import { CalendarClock, History, ShieldCheck, Smartphone } from "lucide-react";
+import { History, Smartphone } from "lucide-react";
 import { activeCityKeys } from "@/lib/city-access";
 import { normalizeName } from "@/features/imports/normalization";
 import { CitySettings } from "@/components/admin/city-settings";
@@ -67,11 +67,7 @@ export default async function AdminSettingsPage() {
 
   return (
     <div className="space-y-8">
-      <PageHeader
-        eyebrow="Preferências e auditoria"
-        title="Configurações"
-        description="Defina os padrões da operação, integração com o aplicativo e trilha de auditoria."
-      />
+      <PageHeader title="Configurações" />
 
       <CitySettings cities={cities} activeCities={activeCities} />
       <SettingsForms defaultColumn={defaultColumn} storeProfile={storeProfile} />
@@ -86,11 +82,8 @@ export default async function AdminSettingsPage() {
           </div>
           <div>
             <h2 id="app-sso-title" className="font-display text-lg font-bold text-[var(--brand-navy)]">
-              Integração com o Aplicativo (Login Automático)
+              Acesso pelo EntreGô
             </h2>
-            <p className="mt-1 text-pretty text-sm text-slate-600">
-              Configure o botão do aplicativo para redirecionar o entregador diretamente com sessão criada e conta vinculada automaticamente.
-            </p>
           </div>
         </div>
 
@@ -99,8 +92,8 @@ export default async function AdminSettingsPage() {
             <p className="text-xs font-semibold text-[var(--brand-navy)]">
               URL direta com placeholders do aplicativo
             </p>
-            <p className="mt-1 text-xs text-slate-500">
-              Compatível com abertura direta na WebView. Recomendamos definir <code className="font-mono text-slate-700">APP_SSO_KEY</code> no ambiente e adicionar <code className="font-mono text-slate-700">&amp;key=CHAVE</code>.
+            <p className="mt-1 text-xs text-slate-600">
+              Requer <code className="font-mono text-slate-700">APP_SSO_KEY</code> e o parâmetro <code className="font-mono text-slate-700">&amp;key=CHAVE</code>.
             </p>
             <code className="mt-3 block overflow-x-auto rounded-lg border border-slate-200 bg-white p-2.5 font-mono text-xs text-slate-700">
               {directSsoExample}
@@ -111,8 +104,8 @@ export default async function AdminSettingsPage() {
             <p className="text-xs font-semibold text-[var(--brand-navy)]">
               URL com token JWT assinado (Recomendado)
             </p>
-            <p className="mt-1 text-xs text-slate-500">
-              Quando o backend do app gerar um JWT HS256 com <code className="font-mono text-slate-700">APP_SSO_SECRET</code>, contendo <code className="font-mono text-slate-700">sub, cpf, cnpj, nome, cidade, exp</code>.
+            <p className="mt-1 text-xs text-slate-600">
+              JWT HS256 com <code className="font-mono text-slate-700">APP_SSO_SECRET</code> e os campos <code className="font-mono text-slate-700">sub, cpf, cnpj, nome, cidade, exp</code>.
             </p>
             <code className="mt-3 block overflow-x-auto rounded-lg border border-slate-200 bg-white p-2.5 font-mono text-xs text-slate-700">
               {signedSsoExample}
@@ -121,30 +114,23 @@ export default async function AdminSettingsPage() {
         </div>
       </section>
 
-      <section className="grid gap-5 lg:grid-cols-2" aria-label="Regras fixas da operação">
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:p-6">
-          <CalendarClock className="size-5 text-[var(--brand-blue)]" aria-hidden="true" />
-          <h2 className="font-display mt-3 text-base font-bold text-[var(--brand-navy)]">Ciclo fixo de 75 dias</h2>
-          <p className="mt-1.5 text-pretty text-sm leading-relaxed text-slate-600">
-            Os ciclos começaram em 16/11/2026 e se repetem a cada 75 dias. O ciclo atual começou em{" "}
-            {formatDate(currentPeriod.startsAt)} e o saldo pode ser usado até{" "}
-            {formatDate(pointsCycleLastUseDate(currentPeriod.endsAt))}.
-          </p>
-          <p className="mt-2.5 text-xs font-semibold text-[var(--brand-blue)]">Fuso horário: America/Sao_Paulo</p>
+      <dl className="flex flex-wrap gap-x-6 gap-y-2 border-y border-slate-200 py-2" aria-label="Ciclo atual">
+        <div className="flex min-h-11 items-center gap-2 text-sm">
+          <dt className="text-slate-500">Ciclo</dt>
+          <dd className="font-semibold text-[var(--brand-navy)]">75 dias</dd>
         </div>
-
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:p-6">
-          <ShieldCheck className="size-5 text-[var(--brand-blue)]" aria-hidden="true" />
-          <h2 className="font-display mt-3 text-base font-bold text-[var(--brand-navy)]">Trilha de auditoria</h2>
-          <p className="mt-1.5 text-pretty text-sm leading-relaxed text-slate-600">
-            Importações, ajustes, produtos, conciliações, acessos via aplicativo e mudanças de pedido registram o responsável, a data e a entidade alterada.
-          </p>
+        <div className="flex min-h-11 items-center gap-2 text-sm">
+          <dt className="text-slate-500">Início</dt>
+          <dd className="font-semibold text-[var(--brand-navy)]">{formatDate(currentPeriod.startsAt)}</dd>
         </div>
-      </section>
+        <div className="flex min-h-11 items-center gap-2 text-sm">
+          <dt className="text-slate-500">Saldo válido até</dt>
+          <dd className="font-semibold text-[var(--brand-navy)]">{formatDate(pointsCycleLastUseDate(currentPeriod.endsAt))}</dd>
+        </div>
+      </dl>
 
       <section aria-labelledby="audit-title">
         <div>
-          <p className="text-xs font-semibold text-[var(--brand-blue)]">Segurança operacional</p>
           <h2 id="audit-title" className="font-display mt-0.5 text-xl font-bold text-[var(--brand-navy)]">
             Atividade recente
           </h2>

@@ -66,7 +66,6 @@ export function SettingsForms({ defaultColumn, storeProfile }: { defaultColumn: 
       <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:p-6" aria-labelledby="column-title">
         <FileSpreadsheet className="size-5 text-[var(--brand-blue)]" aria-hidden="true" />
         <h2 id="column-title" className="font-display mt-3 text-balance text-lg font-bold text-[var(--brand-navy)]">Coluna padrão de pontos</h2>
-        <p className="mt-1.5 text-pretty text-sm leading-relaxed text-slate-600">Esta seleção abre automaticamente nas novas importações. Ela ainda pode ser trocada na prévia de cada arquivo.</p>
         <form onSubmit={saveColumn} className="mt-5 space-y-4">
           <div className="grid gap-4 sm:grid-cols-[8rem_1fr]"><div><label htmlFor="default-letter" className="mb-1.5 block text-xs font-semibold text-slate-700">Coluna</label><input id="default-letter" className={`${fieldClass} uppercase tabular-nums`} required maxLength={3} value={letter} onChange={(event) => { setLetter(event.target.value); setColumnSaved(false); }} placeholder="R" /></div><div><label htmlFor="default-header" className="mb-1.5 block text-xs font-semibold text-slate-700">Cabeçalho esperado</label><input id="default-header" className={fieldClass} required value={header} onChange={(event) => { setHeader(event.target.value); setColumnSaved(false); }} placeholder="numero_de_pedidos_aceitos_e_concluidos" /></div></div>
           <Feedback error={columnError} saved={columnSaved} />
@@ -77,7 +76,6 @@ export function SettingsForms({ defaultColumn, storeProfile }: { defaultColumn: 
       <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:p-6" aria-labelledby="profile-title">
         <Store className="size-5 text-[var(--brand-blue)]" aria-hidden="true" />
         <h2 id="profile-title" className="font-display mt-3 text-balance text-lg font-bold text-[var(--brand-navy)]">Identidade da loja</h2>
-        <p className="mt-1.5 text-pretty text-sm leading-relaxed text-slate-600">Defina o nome interno e o contato que a equipe usa para suporte aos entregadores.</p>
         <form onSubmit={saveProfile} className="mt-5 space-y-4">
           <div><label htmlFor="store-name" className="mb-1.5 block text-xs font-semibold text-slate-700">Nome da loja</label><input id="store-name" className={fieldClass} required minLength={2} value={name} onChange={(event) => { setName(event.target.value); setProfileSaved(false); }} /></div>
           <div><label htmlFor="support-email" className="mb-1.5 block text-xs font-semibold text-slate-700">E-mail de suporte</label><input id="support-email" type="email" className={fieldClass} required value={supportEmail} onChange={(event) => { setSupportEmail(event.target.value); setProfileSaved(false); }} /></div>

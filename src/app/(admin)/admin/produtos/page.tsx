@@ -28,7 +28,7 @@ export default async function AdminProductsPage() {
 
   return (
     <div className="space-y-8">
-      <PageHeader eyebrow="Catálogo" title="Produtos" description="Gerencie tudo o que aparece na loja: imagem, detalhes, custo, estoque, limite e disponibilidade." />
+      <PageHeader eyebrow="Catálogo" title="Produtos" />
       <ProductManager products={products satisfies AdminProduct[]} />
     </div>
   );

@@ -30,7 +30,7 @@ export default async function AdminImportsPage() {
 
   return (
     <div className="space-y-8">
-      <PageHeader eyebrow="Planilhas de pontos" title="Importações" description="Envie a planilha, confira as datas e a coluna de pontos e some os créditos ao ciclo vigente." />
+      <PageHeader eyebrow="Planilhas de pontos" title="Importações" />
       <ImportWizard defaultPointsColumn={defaultColumn} />
 
       <section aria-labelledby="history-title">
@@ -42,7 +42,7 @@ export default async function AdminImportsPage() {
               {batches.map((batch) => { const state = importState(batch.status); return <article key={batch.id} className="grid gap-3 px-5 py-3.5 text-sm transition-colors hover:bg-slate-50/50 md:grid-cols-[1.5fr_0.8fr_0.8fr_0.8fr_1fr] md:items-center md:gap-4"><div className="min-w-0"><p className="truncate font-semibold text-[var(--brand-navy)]">{batch.filename}</p><p className="mt-0.5 text-xs tabular-nums text-slate-500">{formatDateTime(batch.createdAt)} • coluna {batch.pointsColumn}</p></div><p className="font-semibold tabular-nums text-[var(--brand-navy)]">{batch.competenceKey}</p><p className="font-semibold tabular-nums text-slate-700 md:text-right">{formatPoints(batch.courierCount)}</p><p className="font-bold tabular-nums text-[var(--brand-navy)] md:text-right">{formatPoints(batch.totalPoints)} pts</p><div><StatusBadge tone={state.tone}>{state.label}</StatusBadge>{batch.warningCount ? <p className="mt-1 text-xs font-semibold tabular-nums text-amber-700">{batch.warningCount} aviso(s)</p> : null}{batch.period.status === "CLOSED" ? <ArchiveImportButton batchId={batch.id} /> : null}</div></article>; })}
             </div>
           </div>
-        ) : <div className="mt-4"><EmptyState icon={<FileSpreadsheet className="size-5" />} title="Nenhuma planilha importada" description="Conclua a primeira importação para iniciar o histórico auditável." /></div>}
+        ) : <div className="mt-4"><EmptyState icon={<FileSpreadsheet className="size-5" />} title="Nenhuma planilha importada" description="O histórico começa após a primeira importação." /></div>}
       </section>
       {archivedSettings.length ? <section aria-labelledby="archived-title">
         <h2 id="archived-title" className="text-lg font-bold text-[var(--brand-navy)]">Importações arquivadas</h2>

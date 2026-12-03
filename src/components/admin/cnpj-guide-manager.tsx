@@ -145,8 +145,8 @@ export function CnpjGuideManager({
         <Link href="/api/admin/cnpj-guide/export" download className={buttonStyles({ variant: "secondary" })}><Download className="size-4" aria-hidden="true" /> Exportar planilha</Link>
       </div>
 
-      <section className="rounded-[24px] border border-blue-200 bg-blue-50/70 p-5 shadow-sm sm:p-6">
-        <div className="mb-5 flex items-start gap-3"><span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-white text-[var(--brand-blue)] shadow-sm"><FileSpreadsheet className="size-5" /></span><div><h2 className="text-lg font-extrabold text-[var(--brand-navy)]">Adicionar nome e CNPJ manualmente</h2><p className="mt-1 text-sm leading-6 text-blue-900/90">Use esta área para consultar ou ajustar cadastros existentes.</p></div></div>
+      <section className="rounded-2xl border border-blue-200 bg-blue-50/70 p-5 shadow-sm sm:p-6">
+        <div className="mb-5 flex items-start gap-3"><span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-white text-[var(--brand-blue)] shadow-sm"><FileSpreadsheet className="size-5" /></span><div><h2 className="text-lg font-extrabold text-[var(--brand-navy)]">Adicionar nome e CNPJ</h2></div></div>
         <GuideForm initialCourier={initialCourier} initialCourierId={initialCourier?.id ?? ""} />
       </section>
 
