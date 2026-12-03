@@ -1,7 +1,7 @@
 "use client";
 
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
-import { AlertTriangle, CheckCircle2, FileCheck2, FileSpreadsheet, RefreshCw, Upload, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, FileCheck2, FileSpreadsheet, RefreshCw, Upload, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -46,6 +46,7 @@ export function ImportWizard({ defaultPointsColumn }: { defaultPointsColumn: str
   const [pointsColumn, setPointsColumn] = useState(defaultPointsColumn);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [result, setResult] = useState<CommitResult | null>(null);
+  const [columnSettingsOpen, setColumnSettingsOpen] = useState(false);
   const [pending, setPending] = useState<"preview" | "commit" | "">("");
   const [error, setError] = useState("");
 
@@ -74,6 +75,7 @@ export function ImportWizard({ defaultPointsColumn }: { defaultPointsColumn: str
       if (!response.ok || !data?.data) throw new Error(responseError(data, response.status === 413 ? "A planilha excede o limite permitido." : "Não foi possível analisar a planilha."));
       setPreview(data.data);
       setPointsColumn(data.data.selection.pointsColumnLetter || data.data.selection.pointsColumn);
+      setColumnSettingsOpen(true);
     } catch (caught) {
       setPreview(null);
       setError(caught instanceof Error ? caught.message : "Não foi possível analisar a planilha.");
@@ -106,37 +108,84 @@ export function ImportWizard({ defaultPointsColumn }: { defaultPointsColumn: str
     setResult(null);
     setError("");
     setPointsColumn(defaultPointsColumn);
+    setColumnSettingsOpen(false);
     if (fileInputRef.current) fileInputRef.current.value = "";
   }
 
   return (
-    <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:p-7" aria-labelledby="wizard-title">
-      <div className="grid grid-cols-3 gap-2" aria-label="Etapas da importação">
-        {[
-          { label: "1. Arquivo", active: true },
-          { label: "2. Prévia", active: Boolean(preview) },
-          { label: "3. Resultado", active: Boolean(result) },
-        ].map((step) => {
-          const baseClass = "rounded-xl px-3 py-2 text-center text-xs font-bold";
-          const activeClass = "bg-blue-50 text-[var(--brand-blue-dark)]";
-          const inactiveClass = "bg-slate-100 text-slate-600";
-          return (
-            <div key={step.label} className={`${baseClass} ${step.active ? activeClass : inactiveClass}`}>
-              {step.label}
-            </div>
-          );
-        })}
-      </div>
+    <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:p-6" aria-labelledby="wizard-title">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <h2 id="wizard-title" className="text-balance text-xl font-extrabold text-[var(--brand-navy)]">Importar pontos</h2>
+        <ol className="flex items-center gap-2 text-xs" aria-label="Etapas da importação">
+          {[
+            { label: "Arquivo", complete: Boolean(preview || result) },
+            { label: "Prévia", complete: Boolean(result) },
+            { label: "Resultado", complete: false },
+          ].map((step, index) => {
+            const currentStep = result ? 2 : preview ? 1 : 0;
+            const current = index === currentStep;
+            return (
+              <li key={step.label} className="flex items-center gap-2" aria-current={current ? "step" : undefined}>
+                {index > 0 ? <span aria-hidden="true" className={`h-px w-3 sm:w-5 ${step.complete || current ? "bg-[var(--brand-blue)]" : "bg-slate-200"}`} /> : null}
+                <span className="flex items-center gap-1.5 whitespace-nowrap">
+                  <span className={`flex size-5 items-center justify-center rounded-full text-[10px] font-bold ${step.complete ? "bg-emerald-100 text-emerald-800" : current ? "bg-blue-100 text-[var(--brand-blue-dark)]" : "bg-slate-100 text-slate-500"}`}>
+                    {step.complete ? "✓" : index + 1}
+                  </span>
+                  <span className={current ? "font-bold text-[var(--brand-blue-dark)]" : "font-medium text-slate-500"}>{step.label}</span>
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      </header>
 
-      <div className="mt-7">
-        <h2 id="wizard-title" className="text-balance text-xl font-extrabold text-[var(--brand-navy)]">Nova importação de pontos</h2>
-        <p className="mt-2 text-pretty text-sm leading-6 text-slate-600">Envie a planilha de desempenho. Os pontos são vinculados pelo UUID; CPF e CNPJ são recebidos do aplicativo. A prévia não altera o banco.</p>
-      </div>
+      <form onSubmit={analyze} className="mt-6">
+        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+          <div className="min-w-0">
+            <label htmlFor="import-file" className="mb-1.5 block text-sm font-bold text-[var(--brand-navy)]">Planilha de desempenho</label>
+            <input
+              ref={fileInputRef}
+              id="import-file"
+              type="file"
+              accept=".xlsx"
+              required
+              aria-describedby="import-file-help"
+              className="peer sr-only"
+              onChange={(event) => { stagedRef.current = null; setFile(event.target.files?.[0] ?? null); setPreview(null); setResult(null); }}
+            />
+            <label htmlFor="import-file" className="flex min-h-14 cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 transition-colors hover:border-blue-300 hover:bg-blue-50/30 peer-focus-visible:border-[var(--brand-blue)] peer-focus-visible:ring-4 peer-focus-visible:ring-blue-100">
+              <span className="flex min-w-0 items-center gap-3">
+                <FileSpreadsheet className="size-5 shrink-0 text-[var(--brand-blue)]" aria-hidden="true" />
+                <span className="min-w-0 truncate text-sm font-semibold text-[var(--brand-navy)]" title={file?.name}>{file?.name || "Nenhum arquivo selecionado"}</span>
+              </span>
+              <span className="shrink-0 rounded-lg bg-blue-50 px-3 py-2 text-xs font-bold text-[var(--brand-blue-dark)]">{file ? "Trocar" : "Escolher arquivo"}</span>
+            </label>
+            <p id="import-file-help" className="mt-1.5 text-xs text-slate-500">.xlsx · até 20 MB</p>
+          </div>
+          <Button type="submit" disabled={pending !== "" || !file} className="min-h-11 w-full sm:w-auto"><Upload className="size-4" aria-hidden="true" />{pending === "preview" ? "Analisando…" : preview ? "Atualizar prévia" : "Gerar prévia"}</Button>
+        </div>
 
-      <form onSubmit={analyze} className="mt-6 grid gap-4 lg:grid-cols-[1.5fr_0.7fr_auto] lg:items-end">
-        <div><label htmlFor="import-file" className="mb-1.5 block text-sm font-bold text-[var(--brand-navy)]">Planilha Excel</label><input ref={fileInputRef} id="import-file" type="file" accept=".xlsx" required className={fieldClass} onChange={(event) => { stagedRef.current = null; setFile(event.target.files?.[0] ?? null); setPreview(null); setResult(null); }} /><p className="mt-1 text-xs text-slate-500">Formato aceito: .xlsx, até 20 MB</p></div>
-        <div><label htmlFor="points-column" className="mb-1.5 block text-sm font-bold text-[var(--brand-navy)]">Coluna de pontos</label>{preview ? <select id="points-column" className={fieldClass} value={pointsColumn} onChange={(event) => { setPointsColumn(event.target.value); setPreview(null); }}>{preview.columns.map((column) => <option key={column.index} value={column.letter}>{column.letter} — {column.header || "Sem cabeçalho"}</option>)}</select> : <input id="points-column" className={`${fieldClass} tabular-nums`} value={pointsColumn} required onChange={(event) => setPointsColumn(event.target.value)} placeholder="R" />}</div>
-        <Button type="submit" disabled={pending !== "" || !file}><Upload className="size-4" aria-hidden="true" />{pending === "preview" ? "Analisando…" : preview ? "Atualizar prévia" : "Gerar prévia"}</Button>
+        <details
+          open={columnSettingsOpen}
+          onToggle={(event) => setColumnSettingsOpen(event.currentTarget.open)}
+          className="group mt-4 border-t border-slate-100 pt-2"
+        >
+          <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 text-sm font-semibold text-slate-700 outline-none marker:hidden hover:text-[var(--brand-blue-dark)] focus-visible:rounded-lg focus-visible:ring-4 focus-visible:ring-blue-100 [&::-webkit-details-marker]:hidden">
+            Ajustar coluna de pontos
+            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-bold tabular-nums text-slate-600">{pointsColumn || "R"}</span>
+            <ChevronDown className="ml-auto size-4 text-slate-500 transition-transform group-open:rotate-180" aria-hidden="true" />
+          </summary>
+          <div className="mt-2 max-w-sm">
+            <label htmlFor="points-column" className="mb-1.5 block text-sm font-bold text-[var(--brand-navy)]">Coluna de pontos</label>
+            {preview ? (
+              <select id="points-column" className={fieldClass} value={pointsColumn} onChange={(event) => { setPointsColumn(event.target.value); setPreview(null); }}>
+                {preview.columns.map((column) => <option key={column.index} value={column.letter}>{column.letter} — {column.header || "Sem cabeçalho"}</option>)}
+              </select>
+            ) : (
+              <input id="points-column" className={`${fieldClass} tabular-nums`} value={pointsColumn} onChange={(event) => setPointsColumn(event.target.value)} placeholder="R" />
+            )}
+          </div>
+        </details>
       </form>
 
       <div aria-live="polite">
