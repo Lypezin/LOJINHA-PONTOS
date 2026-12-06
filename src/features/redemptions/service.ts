@@ -73,7 +73,8 @@ export async function redeemProduct(input: RedeemInput) {
             throw new DomainError("Cada entregador pode resgatar uma unidade de cada produto.", "REDEMPTION_LIMIT", 409);
           }
 
-          // Serializa tentativas do mesmo entregador, inclusive entre ciclos diferentes.
+          // Sob READ COMMITTED, a consulta seguinte vê os commits feitos enquanto aguardávamos este bloqueio.
+          // Assim, tentativas do mesmo entregador são serializadas inclusive entre ciclos diferentes.
           await tx.$queryRaw(Prisma.sql`
             SELECT "id" FROM "Courier" WHERE "id" = ${input.courierId} FOR UPDATE
           `);
@@ -246,7 +247,7 @@ export async function redeemProduct(input: RedeemInput) {
           ]);
           return redemption;
         },
-        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+        { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
       );
     } catch (error) {
       if (error instanceof DomainError) throw error;
