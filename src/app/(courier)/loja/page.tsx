@@ -20,7 +20,7 @@ export default async function StorePage() {
   const user = await requirePageUser();
   if (!user.courierId || !user.courier) return null;
 
-  const [{ period, account }, products] = await Promise.all([
+  const [{ period, account }, products, previousRedemptions] = await Promise.all([
     getCurrentAccount(user.courierId),
     db.product.findMany({
       where: { status: "ACTIVE" },
@@ -35,9 +35,12 @@ export default async function StorePage() {
         pointsCost: true,
         referenceValueCents: true,
         stockQuantity: true,
-        maxPerCourierPerPeriod: true,
         featured: true,
       },
+    }),
+    db.redemption.groupBy({
+      by: ["productId"],
+      where: { courierId: user.courierId, status: { not: "CANCELED" } },
     }),
   ]);
 
@@ -140,7 +143,11 @@ export default async function StorePage() {
       </section>
 
       {products.length ? (
-        <ProductCatalog products={catalogProducts satisfies StoreProduct[]} balance={balance} />
+        <ProductCatalog
+          products={catalogProducts satisfies StoreProduct[]}
+          balance={balance}
+          redeemedProductIds={previousRedemptions.map(({ productId }) => productId)}
+        />
       ) : (
         <EmptyState
           icon={<ShoppingBag className="size-5" />}

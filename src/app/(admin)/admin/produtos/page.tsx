@@ -19,7 +19,6 @@ export default async function AdminProductsPage() {
       pointsCost: true,
       referenceValueCents: true,
       stockQuantity: true,
-      maxPerCourierPerPeriod: true,
       status: true,
       featured: true,
       sortOrder: true,

@@ -19,7 +19,6 @@ const updateSchema = z.object({
   pointsCost: z.number().int().positive().max(10_000_000).optional(),
   referenceValueCents: z.number().int().nonnegative().max(100_000_000).nullable().optional(),
   stockQuantity: z.number().int().nonnegative().max(1_000_000).optional(),
-  maxPerCourierPerPeriod: z.number().int().positive().max(100).nullable().optional(),
   status: z.enum(["DRAFT", "ACTIVE", "INACTIVE", "ARCHIVED"]).optional(),
   featured: z.boolean().optional(),
   sortOrder: z.number().int().min(0).max(10_000).optional(),

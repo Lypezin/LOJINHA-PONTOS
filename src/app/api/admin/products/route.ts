@@ -19,7 +19,6 @@ const productSchema = z.object({
   pointsCost: z.number().int().positive().max(10_000_000),
   referenceValueCents: z.number().int().nonnegative().max(100_000_000).nullable().optional(),
   stockQuantity: z.number().int().nonnegative().max(1_000_000),
-  maxPerCourierPerPeriod: z.number().int().positive().max(100).nullable().optional(),
   status: z.nativeEnum(ProductStatus).default(ProductStatus.DRAFT),
   featured: z.boolean().default(false),
   sortOrder: z.number().int().min(0).max(10_000).default(0),

@@ -136,6 +136,9 @@ export function ProgramRulesBanner({
                   O resgate em dinheiro via PIX está disponível apenas para entregadores com taxa de rejeite
                   <strong className="font-semibold text-[var(--brand-navy)]"> abaixo de 20%</strong>.
                 </p>
+                <p className="mt-2 text-xs leading-relaxed text-slate-600">
+                  Cada produto pode ser resgatado uma única vez por entregador.
+                </p>
                 <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
                   Exemplo: item com valor de referência de <strong className="font-semibold">R$ 200,00</strong>{" "}
                   gera <strong className="font-semibold text-emerald-700">R$ 100,00 no PIX</strong>.

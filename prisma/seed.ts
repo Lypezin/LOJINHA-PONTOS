@@ -139,7 +139,6 @@ async function main() {
       pointsCost: 250,
       referenceValueCents: 20000,
       stockQuantity: 50,
-      maxPerCourierPerPeriod: 1,
       featured: false,
       sortOrder: 6,
     },

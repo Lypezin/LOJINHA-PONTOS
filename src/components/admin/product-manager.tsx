@@ -22,7 +22,6 @@ export type AdminProduct = {
   pointsCost: number;
   referenceValueCents: number | null;
   stockQuantity: number;
-  maxPerCourierPerPeriod: number | null;
   status: ProductStatus;
   featured: boolean;
   sortOrder: number;
@@ -36,7 +35,6 @@ type ProductDraft = {
   pointsCost: string;
   referenceValue: string;
   stockQuantity: string;
-  maxPerCourierPerPeriod: string;
   status: ProductStatus;
   featured: boolean;
   sortOrder: string;
@@ -50,7 +48,6 @@ const emptyDraft: ProductDraft = {
   pointsCost: "",
   referenceValue: "",
   stockQuantity: "0",
-  maxPerCourierPerPeriod: "",
   status: "DRAFT",
   featured: false,
   sortOrder: "0",
@@ -68,7 +65,6 @@ function toDraft(product?: AdminProduct): ProductDraft {
     pointsCost: String(product.pointsCost),
     referenceValue: product.referenceValueCents == null ? "" : (product.referenceValueCents / 100).toFixed(2),
     stockQuantity: String(product.stockQuantity),
-    maxPerCourierPerPeriod: product.maxPerCourierPerPeriod == null ? "" : String(product.maxPerCourierPerPeriod),
     status: product.status,
     featured: product.featured,
     sortOrder: String(product.sortOrder),
@@ -160,7 +156,6 @@ function ProductDialog({ product, onSaved, trigger }: { product?: AdminProduct; 
       pointsCost: Number(draft.pointsCost),
       referenceValueCents: reference ? Math.round(Number(reference) * 100) : null,
       stockQuantity: Number(draft.stockQuantity),
-      maxPerCourierPerPeriod: draft.maxPerCourierPerPeriod ? Number(draft.maxPerCourierPerPeriod) : null,
       status: draft.status,
       featured: draft.featured,
       sortOrder: Number(draft.sortOrder || 0),
@@ -226,7 +221,6 @@ function ProductDialog({ product, onSaved, trigger }: { product?: AdminProduct; 
               <div><label htmlFor={`points-${product?.id ?? "new"}`} className="mb-1.5 block text-sm font-bold text-[var(--brand-navy)]">Custo em pontos</label><input id={`points-${product?.id ?? "new"}`} type="number" min="1" step="1" required className={`${fieldClass} tabular-nums`} value={draft.pointsCost} onChange={(event) => update("pointsCost", event.target.value)} /></div>
               <div><label htmlFor={`value-${product?.id ?? "new"}`} className="mb-1.5 block text-sm font-bold text-[var(--brand-navy)]">Valor de referência</label><input id={`value-${product?.id ?? "new"}`} inputMode="decimal" className={`${fieldClass} tabular-nums`} value={draft.referenceValue} onChange={(event) => update("referenceValue", event.target.value)} placeholder="0,00" /></div>
               <div><label htmlFor={`stock-${product?.id ?? "new"}`} className="mb-1.5 block text-sm font-bold text-[var(--brand-navy)]">Estoque</label><input id={`stock-${product?.id ?? "new"}`} type="number" min="0" step="1" required className={`${fieldClass} tabular-nums`} value={draft.stockQuantity} onChange={(event) => update("stockQuantity", event.target.value)} /></div>
-              <div><label htmlFor={`limit-${product?.id ?? "new"}`} className="mb-1.5 block text-sm font-bold text-[var(--brand-navy)]">Limite mensal</label><input id={`limit-${product?.id ?? "new"}`} type="number" min="1" max="100" step="1" className={`${fieldClass} tabular-nums`} value={draft.maxPerCourierPerPeriod} onChange={(event) => update("maxPerCourierPerPeriod", event.target.value)} placeholder="Sem limite" /></div>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-3">

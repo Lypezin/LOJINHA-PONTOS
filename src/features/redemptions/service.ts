@@ -7,7 +7,7 @@ import {
 } from "@prisma/client";
 import { db } from "@/lib/db";
 import { DomainError } from "@/lib/domain-error";
-import { ensureCurrentPeriod, periodDefinition, periodKeyForDate } from "@/features/points/period";
+import { ensureCurrentPeriod } from "@/features/points/period";
 
 type RedeemInput = {
   courierId: string;
@@ -57,7 +57,6 @@ export async function redeemProduct(input: RedeemInput) {
     throw new DomainError("Quantidade inválida.", "INVALID_QUANTITY", 422);
   }
   const period = await ensureCurrentPeriod();
-  const calendarMonth = periodDefinition(periodKeyForDate());
 
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
@@ -69,6 +68,25 @@ export async function redeemProduct(input: RedeemInput) {
               throw new DomainError("A chave deste resgate já foi usada com outros dados.", "IDEMPOTENCY_KEY_REUSED", 409);
             }
             return existing;
+          }
+          if (input.quantity !== 1) {
+            throw new DomainError("Cada entregador pode resgatar uma unidade de cada produto.", "REDEMPTION_LIMIT", 409);
+          }
+
+          // Serializa tentativas do mesmo entregador, inclusive entre ciclos diferentes.
+          await tx.$queryRaw(Prisma.sql`
+            SELECT "id" FROM "Courier" WHERE "id" = ${input.courierId} FOR UPDATE
+          `);
+          const previousRedemption = await tx.redemption.findFirst({
+            where: {
+              courierId: input.courierId,
+              productId: input.productId,
+              status: { not: RedemptionStatus.CANCELED },
+            },
+            select: { id: true },
+          });
+          if (previousRedemption) {
+            throw new DomainError("Você já resgatou este produto. Cada entregador pode resgatar uma unidade de cada item.", "PRODUCT_ALREADY_REDEEMED", 409);
           }
 
           // Serializa a leitura do saldo com importações e ajustes do ciclo.
@@ -134,26 +152,6 @@ export async function redeemProduct(input: RedeemInput) {
           const pointsSpent = product.pointsCost * input.quantity;
           if (totalBalance < pointsSpent) {
             throw new DomainError("Seu saldo de pontos é insuficiente.", "INSUFFICIENT_POINTS", 409);
-          }
-
-          if (product.maxPerCourierPerPeriod) {
-            const alreadyRedeemed = await tx.redemption.aggregate({
-              where: {
-                courierId: input.courierId,
-                requestedAt: { gte: calendarMonth.startsAt, lt: calendarMonth.endsAt },
-                productId: product.id,
-                status: { not: RedemptionStatus.CANCELED },
-              },
-              _sum: { quantity: true },
-            });
-            const previous = alreadyRedeemed._sum.quantity ?? 0;
-            if (previous + input.quantity > product.maxPerCourierPerPeriod) {
-              throw new DomainError(
-                `Limite de ${product.maxPerCourierPerPeriod} unidade(s) por mês atingido.`,
-                "REDEMPTION_LIMIT",
-                409,
-              );
-            }
           }
 
           const stockUpdate = await tx.product.updateMany({

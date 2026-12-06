@@ -1,7 +1,7 @@
 "use client";
 
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
-import { Banknote, Check, CheckCircle2, Copy, Gift, Minus, Package, Plus, Search, ShoppingBag, X } from "lucide-react";
+import { Banknote, Check, CheckCircle2, Copy, Gift, Package, Search, ShoppingBag, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,6 @@ export type StoreProduct = {
   pointsCost: number;
   referenceValueCents: number | null;
   stockQuantity: number;
-  maxPerCourierPerPeriod: number | null;
   featured: boolean;
 };
 
@@ -48,10 +47,9 @@ function ProductImage({ src, name }: { src: string | null; name: string }) {
   );
 }
 
-function RedeemDialog({ product, balance }: { product: StoreProduct; balance: number }) {
+function RedeemDialog({ product, balance, alreadyRedeemed }: { product: StoreProduct; balance: number; alreadyRedeemed: boolean }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [quantity, setQuantity] = useState(1);
   const [fulfillmentType, setFulfillmentType] = useState<"PRODUCT" | "CASH">("PRODUCT");
   const [pixKey, setPixKey] = useState("");
   const [pending, setPending] = useState(false);
@@ -64,20 +62,16 @@ function RedeemDialog({ product, balance }: { product: StoreProduct; balance: nu
     cashAmountCents?: number | null;
   } | null>(null);
 
-  const maxQuantity = Math.max(1, Math.min(10, product.stockQuantity, product.maxPerCourierPerPeriod ?? 10));
-  const totalPoints = product.pointsCost * quantity;
+  const totalPoints = product.pointsCost;
   const outOfStock = product.stockQuantity < 1;
   const insufficient = balance < product.pointsCost;
-  const unavailable = outOfStock || insufficient;
+  const unavailable = alreadyRedeemed || outOfStock || insufficient;
 
   const referenceValue = product.referenceValueCents ? product.referenceValueCents / 100 : null;
   const cashAmountPerUnit = product.referenceValueCents ? Math.round(product.referenceValueCents * 0.5) / 100 : null;
-  const totalCashAmount = cashAmountPerUnit ? cashAmountPerUnit * quantity : null;
-
   function handleOpen(next: boolean) {
     setOpen(next);
     if (next) {
-      setQuantity(1);
       setFulfillmentType("PRODUCT");
       setPixKey("");
       setError("");
@@ -119,7 +113,7 @@ function RedeemDialog({ product, balance }: { product: StoreProduct; balance: nu
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           productId: product.id,
-          quantity,
+          quantity: 1,
           fulfillmentType,
           pixKey: fulfillmentType === "CASH" ? pixKey.trim() : undefined,
           idempotencyKey: crypto.randomUUID(),
@@ -156,14 +150,16 @@ function RedeemDialog({ product, balance }: { product: StoreProduct; balance: nu
           variant={unavailable ? "secondary" : "primary"}
           className="w-full"
           disabled={unavailable}
-          aria-label={unavailable ? `${product.name} indisponível para resgate` : `Resgatar ${product.name}`}
+          aria-label={alreadyRedeemed ? `${product.name} já resgatado` : unavailable ? `${product.name} indisponível para resgate` : `Resgatar ${product.name}`}
         >
           <Gift className="size-4" aria-hidden="true" />
-          {outOfStock
-            ? "Sem estoque"
-            : insufficient
-              ? `Faltam ${formatPoints(product.pointsCost - balance)} pts`
-              : "Resgatar"}
+          {alreadyRedeemed
+            ? "Já resgatado"
+            : outOfStock
+              ? "Sem estoque"
+              : insufficient
+                ? `Faltam ${formatPoints(product.pointsCost - balance)} pts`
+                : "Resgatar"}
         </Button>
       </AlertDialog.Trigger>
 
@@ -298,11 +294,11 @@ function RedeemDialog({ product, balance }: { product: StoreProduct; balance: nu
 
               {fulfillmentType === "CASH" ? (
                 <div className="mt-4 rounded-xl border border-emerald-200/80 bg-emerald-50/50 p-4">
-                  {referenceValue && totalCashAmount ? (
+                  {referenceValue && cashAmountPerUnit ? (
                     <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs text-emerald-900">
                       <span>Referência: {formatCurrency(product.referenceValueCents)}</span>
                       <span className="text-sm font-bold text-emerald-950 tabular-nums">
-                        Recebe: {formatCurrency(Math.round((product.referenceValueCents ?? 0) * 0.5 * quantity))}
+                        Recebe: {formatCurrency(Math.round((product.referenceValueCents ?? 0) * 0.5))}
                       </span>
                     </div>
                   ) : null}
@@ -322,35 +318,9 @@ function RedeemDialog({ product, balance }: { product: StoreProduct; balance: nu
                 </div>
               ) : null}
 
-              <div className="mt-4 flex items-center justify-between gap-4 rounded-xl border border-slate-200/80 p-3.5">
-                <div>
-                  <p className="text-sm font-semibold text-[var(--brand-navy)]">Quantidade</p>
-                  <p className="text-xs text-slate-500">Máximo por pedido: {maxQuantity}</p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setQuantity((value) => Math.max(1, value - 1))}
-                    disabled={quantity <= 1}
-                    className="flex size-9 items-center justify-center rounded-lg border border-slate-200 text-slate-700 transition hover:bg-slate-50 disabled:opacity-40"
-                    aria-label="Diminuir quantidade"
-                  >
-                    <Minus className="size-4" aria-hidden="true" />
-                  </button>
-                  <span className="min-w-7 text-center text-base font-bold tabular-nums" aria-live="polite">
-                    {quantity}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setQuantity((value) => Math.min(maxQuantity, value + 1))}
-                    disabled={quantity >= maxQuantity}
-                    className="flex size-9 items-center justify-center rounded-lg border border-slate-200 text-slate-700 transition hover:bg-slate-50 disabled:opacity-40"
-                    aria-label="Aumentar quantidade"
-                  >
-                    <Plus className="size-4" aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
+              <p className="mt-4 rounded-xl bg-slate-50 px-3.5 py-3 text-xs font-semibold text-slate-700">
+                Limite: 1 unidade deste produto por entregador.
+              </p>
 
               <dl className="mt-4 divide-y divide-slate-200/70 rounded-xl border border-slate-200/70 bg-slate-50/70 px-4">
                 <div className="flex items-center justify-between gap-4 py-2.5 text-sm">
@@ -370,12 +340,6 @@ function RedeemDialog({ product, balance }: { product: StoreProduct; balance: nu
                   </dd>
                 </div>
               </dl>
-
-              {product.maxPerCourierPerPeriod ? (
-                <p className="mt-3 text-xs text-slate-500">
-                  Limite do item: {product.maxPerCourierPerPeriod} unidade(s) por ciclo.
-                </p>
-              ) : null}
 
               {error ? (
                 <p
@@ -404,10 +368,11 @@ function RedeemDialog({ product, balance }: { product: StoreProduct; balance: nu
   );
 }
 
-export function ProductCatalog({ products, balance }: { products: StoreProduct[]; balance: number }) {
+export function ProductCatalog({ products, balance, redeemedProductIds }: { products: StoreProduct[]; balance: number; redeemedProductIds: string[] }) {
   const [category, setCategory] = useState("Todos");
   const [query, setQuery] = useState("");
   const [onlyAvailable, setOnlyAvailable] = useState(false);
+  const redeemedProducts = useMemo(() => new Set(redeemedProductIds), [redeemedProductIds]);
 
   const categories = useMemo(
     () => ["Todos", ...Array.from(new Set(products.map((product) => product.category))).sort()],
@@ -418,7 +383,7 @@ export function ProductCatalog({ products, balance }: { products: StoreProduct[]
     const term = query.trim().toLowerCase();
     return products.filter((product) => {
       if (category !== "Todos" && product.category !== category) return false;
-      if (onlyAvailable && (product.stockQuantity < 1 || balance < product.pointsCost)) return false;
+      if (onlyAvailable && (redeemedProducts.has(product.id) || product.stockQuantity < 1 || balance < product.pointsCost)) return false;
       if (term) {
         const matchName = product.name.toLowerCase().includes(term);
         const matchDesc = product.description.toLowerCase().includes(term);
@@ -427,7 +392,7 @@ export function ProductCatalog({ products, balance }: { products: StoreProduct[]
       }
       return true;
     });
-  }, [products, category, onlyAvailable, query, balance]);
+  }, [products, category, onlyAvailable, query, balance, redeemedProducts]);
 
   return (
     <section aria-labelledby="catalog-title" className="space-y-5">
@@ -440,6 +405,7 @@ export function ProductCatalog({ products, balance }: { products: StoreProduct[]
           >
             Escolha seu próximo prêmio
           </h2>
+          <p className="mt-1 text-xs text-slate-600">Uma unidade de cada produto por entregador.</p>
         </div>
 
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
@@ -473,7 +439,7 @@ export function ProductCatalog({ products, balance }: { products: StoreProduct[]
               className={cn("size-2 rounded-full", onlyAvailable ? "bg-emerald-500" : "bg-slate-300")}
               aria-hidden="true"
             />
-            Posso resgatar ({products.filter((p) => p.stockQuantity > 0 && balance >= p.pointsCost).length})
+            Posso resgatar ({products.filter((p) => !redeemedProducts.has(p.id) && p.stockQuantity > 0 && balance >= p.pointsCost).length})
           </button>
         </div>
       </div>
@@ -504,6 +470,7 @@ export function ProductCatalog({ products, balance }: { products: StoreProduct[]
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {visible.map((product) => {
             const referenceValue = formatCurrency(product.referenceValueCents);
+            const alreadyRedeemed = redeemedProducts.has(product.id);
             const lowStock = product.stockQuantity > 0 && product.stockQuantity <= 5;
             const outOfStock = product.stockQuantity < 1;
             const progressPct = product.pointsCost > 0 ? Math.min(100, Math.round((balance / product.pointsCost) * 100)) : 100;
@@ -581,7 +548,7 @@ export function ProductCatalog({ products, balance }: { products: StoreProduct[]
                   </div>
 
                   <div className="mt-auto pt-4">
-                    <RedeemDialog product={product} balance={balance} />
+                    <RedeemDialog product={product} balance={balance} alreadyRedeemed={alreadyRedeemed} />
                   </div>
                 </div>
               </article>
