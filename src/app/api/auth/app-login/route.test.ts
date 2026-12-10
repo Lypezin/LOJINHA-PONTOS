@@ -50,6 +50,9 @@ describe("aviso após acesso pelo aplicativo", () => {
 
   it.each([
     ["INVALID_IDENTIFIER", "documento"],
+    ["INVALID_CPF", "cpf-invalido"],
+    ["INVALID_CNPJ", "cnpj-invalido"],
+    ["INVALID_CPF_CNPJ", "cpf-cnpj-invalidos"],
     ["MISSING_IDENTIFIER", "dados-ausentes"],
   ] as const)("encaminha %s com uma mensagem específica", async (code, reason) => {
     mocks.parse.mockImplementation(() => { throw new AppSsoError(code, code); });

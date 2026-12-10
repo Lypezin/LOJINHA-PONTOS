@@ -10,6 +10,9 @@ export type AppSsoErrorCode =
   | "INVALID_KEY"
   | "MISSING_IDENTIFIER"
   | "INVALID_IDENTIFIER"
+  | "INVALID_CPF"
+  | "INVALID_CNPJ"
+  | "INVALID_CPF_CNPJ"
   | "IDENTITY_CONFLICT"
   | "COURIER_INACTIVE"
   | "USER_INACTIVE"
@@ -110,6 +113,14 @@ function normalizeExternalId(value: string | null): string | null {
   return (isUuid(value) ? normalizeUuid(value) : value).slice(0, 128);
 }
 
+function validateDocuments(rawCpf: string | null, cpf: string | null, rawCnpj: string | null, cnpj: string | null) {
+  const invalidCpf = Boolean(rawCpf && !cpf);
+  const invalidCnpj = Boolean(rawCnpj && !cnpj);
+  if (invalidCpf && invalidCnpj) throw new AppSsoError("INVALID_CPF_CNPJ", "CPF e CNPJ informados pelo aplicativo são inválidos.", 400);
+  if (invalidCpf) throw new AppSsoError("INVALID_CPF", "CPF informado pelo aplicativo é inválido.", 400);
+  if (invalidCnpj) throw new AppSsoError("INVALID_CNPJ", "CNPJ informado pelo aplicativo é inválido.", 400);
+}
+
 export function verifyAppSsoToken(
   token: string,
   secret: string,
@@ -180,9 +191,7 @@ export function verifyAppSsoToken(
 
   const cnpj = rawCnpj && isValidCnpj(rawCnpj) ? digitsOnly(rawCnpj) : null;
   const cpf = rawCpf && isValidCpf(rawCpf) ? digitsOnly(rawCpf) : null;
-  if ((rawCnpj && !cnpj) || (rawCpf && !cpf)) {
-    throw new AppSsoError("INVALID_IDENTIFIER", "CPF ou CNPJ informado pelo aplicativo é inválido.", 400);
-  }
+  validateDocuments(rawCpf, cpf, rawCnpj, cnpj);
   const email =
     rawEmail && SIMPLE_EMAIL_PATTERN.test(rawEmail) && rawEmail.length <= 254
       ? normalizeEmail(rawEmail)
@@ -240,9 +249,7 @@ export function parseAppSsoRequest(
 
   const cnpj = rawCnpj && isValidCnpj(rawCnpj) ? digitsOnly(rawCnpj) : null;
   const cpf = rawCpf && isValidCpf(rawCpf) ? digitsOnly(rawCpf) : null;
-  if ((rawCnpj && !cnpj) || (rawCpf && !cpf)) {
-    throw new AppSsoError("INVALID_IDENTIFIER", "CPF ou CNPJ informado pelo aplicativo é inválido.", 400);
-  }
+  validateDocuments(rawCpf, cpf, rawCnpj, cnpj);
   const email =
     rawEmail && SIMPLE_EMAIL_PATTERN.test(rawEmail) && rawEmail.length <= 254
       ? normalizeEmail(rawEmail)

@@ -19,7 +19,7 @@ export default async function LoginPage({
   }
 
   const courierAccess = params.acesso === "entregador" || params.cidade === "indisponivel" ||
-    (typeof params.erro === "string" && ["sso", "inativo", "identidade", "vinculo", "documento", "dados-ausentes"].includes(params.erro));
+    (typeof params.erro === "string" && ["sso", "inativo", "identidade", "vinculo", "documento", "cpf-invalido", "cnpj-invalido", "cpf-cnpj-invalidos", "dados-ausentes"].includes(params.erro));
 
   if (courierAccess) {
     const message = params.cidade === "indisponivel"
@@ -30,6 +30,12 @@ export default async function LoginPage({
           ? "Não foi possível identificar seu cadastro. Fale com a equipe responsável."
           : params.erro === "documento"
             ? "O CPF ou CNPJ recebido do aplicativo é inválido. Peça à equipe responsável para verificar seu cadastro."
+            : params.erro === "cpf-invalido"
+              ? "O CPF recebido do aplicativo é inválido. Peça à equipe responsável para verificar seu cadastro."
+              : params.erro === "cnpj-invalido"
+                ? "O CNPJ recebido do aplicativo é inválido. Peça à equipe responsável para verificar seu cadastro."
+                : params.erro === "cpf-cnpj-invalidos"
+                  ? "O CPF e o CNPJ recebidos do aplicativo são inválidos. Peça à equipe responsável para verificar seu cadastro."
             : params.erro === "dados-ausentes"
               ? "O aplicativo não enviou os dados necessários para identificar seu cadastro. Fale com a equipe responsável."
           : params.erro === "sso"

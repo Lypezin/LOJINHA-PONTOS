@@ -43,6 +43,18 @@ describe("app SSO parser & JWT verifier", () => {
     expect(() => parseAppSsoRequest(new URLSearchParams({ uuid: "047138f9-4004-4a4a-a54c-1cdef7f17922", cpf: "123" }), {} as NodeJS.ProcessEnv)).toThrowError(AppSsoError);
   });
 
+  it.each([
+    [{ cpf: "123", cnpj: "11222333000181" }, "INVALID_CPF"],
+    [{ cpf: "52998224725", cnpj: "123" }, "INVALID_CNPJ"],
+    [{ cpf: "123", cnpj: "123" }, "INVALID_CPF_CNPJ"],
+  ] as const)("identifica quais documentos são inválidos em parâmetros e token", (documents, code) => {
+    const params = new URLSearchParams({ id: "courier", ...documents });
+    const token = signHs256({ sub: "courier", ...documents }, secret);
+    for (const parse of [() => parseAppSsoRequest(params, {} as NodeJS.ProcessEnv), () => verifyAppSsoToken(token, secret)]) {
+      expect(parse).toThrowError(expect.objectContaining({ code }));
+    }
+  });
+
   it("valida token JWT HS256 e extrai campos em português/inglês", () => {
     const now = 1_800_000_000_000;
     const token = signHs256(

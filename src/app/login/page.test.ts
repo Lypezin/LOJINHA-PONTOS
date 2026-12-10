@@ -10,6 +10,9 @@ describe("tela de acesso", () => {
   it.each([
     [{ erro: "sso" }, "Não foi possível concluir o acesso automático"],
     [{ erro: "documento" }, "CPF ou CNPJ recebido do aplicativo é inválido"],
+    [{ erro: "cpf-invalido" }, "CPF recebido do aplicativo é inválido"],
+    [{ erro: "cnpj-invalido" }, "CNPJ recebido do aplicativo é inválido"],
+    [{ erro: "cpf-cnpj-invalidos" }, "CPF e o CNPJ recebidos do aplicativo são inválidos"],
     [{ cidade: "indisponivel" }, "A Lojinha ainda não está disponível na sua cidade"],
     [{ acesso: "entregador" }, "abra a Lojinha pelo aplicativo EntreGô"],
   ])("mostra orientação ao entregador para %o", async (params, message) => {
