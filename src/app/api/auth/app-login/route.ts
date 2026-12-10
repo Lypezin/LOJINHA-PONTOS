@@ -62,6 +62,8 @@ function errorRedirectPath(error: unknown) {
   if (error instanceof AppSsoError) {
     if (error.code === "CITY_UNAVAILABLE") return "/login?cidade=indisponivel";
     if (error.code === "IDENTITY_CONFLICT") return "/login?erro=identidade";
+    if (error.code === "INVALID_IDENTIFIER") return "/login?erro=documento";
+    if (error.code === "MISSING_IDENTIFIER") return "/login?erro=dados-ausentes";
     if (error.code === "COURIER_INACTIVE" || error.code === "USER_INACTIVE") return "/login?erro=inativo";
   }
   return "/login?erro=sso";

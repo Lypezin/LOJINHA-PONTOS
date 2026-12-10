@@ -51,7 +51,7 @@ function formatImportDate(date: string) {
 }
 
 export default async function HistoryPage() {
-  const user = await requirePageUser();
+  const user = await requirePageUser("/login?acesso=entregador");
   if (!user.courierId) return null;
 
   const [{ period, account }, redemptions, accounts] = await Promise.all([

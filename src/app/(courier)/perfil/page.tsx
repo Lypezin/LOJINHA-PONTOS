@@ -13,7 +13,7 @@ import { formatCnpj, formatCpf, periodLabel } from "@/lib/presentation";
 export const metadata = { title: "Meu perfil" };
 
 export default async function ProfilePage() {
-  const user = await requirePageUser();
+  const user = await requirePageUser("/login?acesso=entregador");
   if (!user.courierId) return null;
 
   const [courier, { period, account }] = await Promise.all([

@@ -229,9 +229,9 @@ export async function requireAdmin() {
   return user;
 }
 
-export async function requirePageUser() {
+export async function requirePageUser(loginPath = "/login") {
   const user = await getCurrentUser();
-  if (!user) redirect("/login");
+  if (!user) redirect(loginPath);
   if (user.role === "COURIER" && !await cityIsActive(user.courier?.plaza)) redirect("/login?cidade=indisponivel");
   if (user.mustChangePassword) redirect("/trocar-senha");
   return user;

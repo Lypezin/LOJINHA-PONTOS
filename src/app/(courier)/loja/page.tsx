@@ -17,7 +17,7 @@ function daysUntil(end: Date, now = new Date()) {
 }
 
 export default async function StorePage() {
-  const user = await requirePageUser();
+  const user = await requirePageUser("/login?acesso=entregador");
   if (!user.courierId || !user.courier) return null;
 
   const [{ period, account }, products, previousRedemptions] = await Promise.all([

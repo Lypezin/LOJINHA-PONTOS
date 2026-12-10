@@ -7,7 +7,7 @@ import { requirePageUser } from "@/lib/auth/session";
 import { APP_SSO_MISSING_ID_COOKIE } from "@/lib/auth/app-sso-warning";
 
 export default async function CourierLayout({ children }: { children: React.ReactNode }) {
-  const user = await requirePageUser();
+  const user = await requirePageUser("/login?acesso=entregador");
   if (user.role === "ADMIN") redirect("/admin");
   if (!user.courierId || !user.courier) redirect("/login?erro=vinculo");
   const { account } = await getCurrentAccount(user.courierId);

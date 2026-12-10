@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ parse: vi.fn(), provision: vi.fn(), session: vi.fn(), audit: vi.fn() }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/app-sso", () => ({
-  AppSsoError: class AppSsoError extends Error { code = "TEST"; },
+  AppSsoError: class AppSsoError extends Error { constructor(public code: string) { super(code); } },
   parseAppSsoRequest: mocks.parse,
   resolveAndProvisionAppCourier: mocks.provision,
 }));
@@ -13,6 +13,7 @@ vi.mock("@/lib/auth/rate-limit", () => ({ AUTH_RATE_LIMITS: { appSso: [] }, cons
 vi.mock("@/lib/db", () => ({ describeDatabaseError: () => ({}) }));
 
 import { GET, POST } from "./route";
+import { AppSsoError } from "@/lib/auth/app-sso";
 
 describe("aviso após acesso pelo aplicativo", () => {
   const data = { externalCourierId: null, cpf: "52998224725", cnpj: "11444777000161", next: "/loja", signed: false };
@@ -44,6 +45,16 @@ describe("aviso após acesso pelo aplicativo", () => {
     const response = await GET(new Request("https://example.test/api/auth/app-login?cpf=1&cnpj=2"));
     expect(response.status).toBe(302);
     expect(response.headers.get("location")).toContain("aviso=id-ausente");
+    expect(mocks.session).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["INVALID_IDENTIFIER", "documento"],
+    ["MISSING_IDENTIFIER", "dados-ausentes"],
+  ] as const)("encaminha %s com uma mensagem específica", async (code, reason) => {
+    mocks.parse.mockImplementation(() => { throw new AppSsoError(code, code); });
+    const response = await GET(new Request("https://example.test/api/auth/app-login?id=123"));
+    expect(response.headers.get("location")).toContain(`erro=${reason}`);
     expect(mocks.session).not.toHaveBeenCalled();
   });
 });

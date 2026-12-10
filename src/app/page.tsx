@@ -14,7 +14,7 @@ export default async function HomePage({
   }
 
   const user = await getCurrentUser();
-  if (!user) redirect("/login");
+  if (!user) redirect("/login?acesso=entregador");
   if (user.mustChangePassword) redirect("/trocar-senha");
   redirect(user.role === "ADMIN" ? "/admin" : "/loja");
 }
